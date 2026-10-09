@@ -1,0 +1,173 @@
+using DTranslate.Input;
+using DTranslate.Layout;
+using DTranslate.Native;
+using DTranslate.Translation;
+using DTranslate.Util;
+using DTranslate.Views;
+
+namespace DTranslate;
+
+/// <summary>What each global shortcut does.</summary>
+internal sealed class Actions
+{
+    private readonly ClipboardService _clipboard;
+    private readonly TranslationService _translations;
+    private readonly Settings.SettingsStore _settings;
+    private readonly TrayIcon _tray;
+    private TranslationPopup? _popup;
+    private LoadingBar? _loading;
+    private bool _running;
+
+    public Actions(ClipboardService clipboard, TranslationService translations, Settings.SettingsStore settings, TrayIcon tray)
+    {
+        _clipboard = clipboard;
+        _translations = translations;
+        _settings = settings;
+        _tray = tray;
+    }
+
+    public void AttachViews(TranslationPopup popup, LoadingBar loading)
+    {
+        _popup = popup;
+        _loading = loading;
+    }
+
+    public async void Run(HotkeyAction action, HotkeyGesture trigger)
+    {
+        // One shortcut at a time: they all go through the clipboard.
+        if (_running) return;
+        _running = true;
+        try
+        {
+            switch (action)
+            {
+                case HotkeyAction.ShowTranslation: await ShowTranslationAsync(trigger); break;
+                case HotkeyAction.Replace: await ReplaceAsync(trigger); break;
+                case HotkeyAction.FixLayout: await FixLayoutAsync(trigger); break;
+            }
+        }
+        catch (Exception e)
+        {
+            Log.Error($"{action} failed", e);
+        }
+        finally
+        {
+            _running = false;
+        }
+    }
+
+    private async Task ShowTranslationAsync(HotkeyGesture trigger)
+    {
+        var source = Win32.GetForegroundWindow();
+        var text = await _clipboard.CaptureSelectionAsync(trigger);
+        if (text is null)
+        {
+            _popup?.ShowMessage("Не удалось получить выделенный текст. Выделите текст и нажмите сочетание ещё раз.");
+            return;
+        }
+
+        // Asked right away and in parallel with the translation, which almost always takes longer,
+        // so finding the text costs nothing. Programs that cannot say fall back to the cursor.
+        var locating = _settings.Current.PopupPlacement == Settings.PopupPlacement.AboveText
+            ? SelectionLocator.LocateAsync()
+            : Task.FromResult<Win32.RECT?>(null);
+
+        var translator = _settings.Current.Translator;
+        try
+        {
+            var outcome = await TranslateWithIndicatorAsync(text, translator);
+            _popup?.ShowResult(text, outcome, source, await locating);
+        }
+        catch (TranslationException e)
+        {
+            _popup?.ShowError(text, e.Message, translator, source, await locating);
+        }
+    }
+
+    /// <summary>
+    /// Translates, showing the loading bar under the cursor while waiting. A cached translation
+    /// comes back at once and shows no bar.
+    /// </summary>
+    private async Task<TranslationOutcome> TranslateWithIndicatorAsync(string text, Settings.TranslatorKind translator)
+    {
+        if (_translations.FromCache(text) is { } cached) return cached;
+        _loading?.Start();
+        try
+        {
+            return await _translations.TranslateAsync(text, translator, CancellationToken.None);
+        }
+        finally
+        {
+            _loading?.Stop();
+        }
+    }
+
+    private async Task ReplaceAsync(HotkeyGesture trigger)
+    {
+        var source = Win32.GetForegroundWindow();
+        var text = await _clipboard.CaptureSelectionAsync(trigger);
+        if (text is null)
+        {
+            _tray.Notify("DTranslate", "Не удалось получить выделенный текст.");
+            return;
+        }
+
+        TranslationOutcome outcome;
+        try
+        {
+            outcome = await TranslateWithIndicatorAsync(text, _settings.Current.Translator);
+        }
+        catch (TranslationException e)
+        {
+            _tray.Notify("Перевод не выполнен", e.Message);
+            return;
+        }
+
+        await PasteIntoAsync(source, TranslationService.KeepSurroundingWhitespace(text, outcome.Text), trigger);
+    }
+
+    private async Task FixLayoutAsync(HotkeyGesture trigger)
+    {
+        var source = Win32.GetForegroundWindow();
+        var text = await _clipboard.CaptureSelectionAsync(trigger);
+        if (text is null) return;
+
+        var conversion = LayoutConverter.Convert(text);
+        if (await PasteIntoAsync(source, conversion.Text, trigger))
+            SystemLayout.SwitchTo(source, conversion.Direction);
+    }
+
+    /// <summary>Used by the popup's «Заменить» button.</summary>
+    public async Task ReplaceFromPopupAsync(nint source, string text)
+    {
+        if (_running) return;
+        _running = true;
+        try
+        {
+            await PasteIntoAsync(source, text, default);
+        }
+        finally
+        {
+            _running = false;
+        }
+    }
+
+    public bool Copy(string text) => _clipboard.SetText(text);
+
+    /// <summary>Brings <paramref name="window"/> back to the front if needed, then pastes into it.</summary>
+    private async Task<bool> PasteIntoAsync(nint window, string text, HotkeyGesture trigger)
+    {
+        if (window != 0 && Win32.IsWindow(window) && Win32.GetForegroundWindow() != window)
+        {
+            Win32.ForceForeground(window);
+            for (var i = 0; i < 20 && Win32.GetForegroundWindow() != window; i++) await Task.Delay(10);
+            if (Win32.GetForegroundWindow() != window)
+            {
+                _tray.Notify("DTranslate", "Не удалось вернуться в исходное окно для вставки.");
+                return false;
+            }
+            await Task.Delay(30); // let the target restore its caret and selection
+        }
+        return await _clipboard.PasteAsync(text, trigger);
+    }
+}

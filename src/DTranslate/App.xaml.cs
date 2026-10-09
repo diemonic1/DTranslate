@@ -1,0 +1,178 @@
+using System.Diagnostics;
+using System.Windows;
+using DTranslate.Input;
+using DTranslate.Native;
+using DTranslate.Settings;
+using DTranslate.Translation;
+using DTranslate.Util;
+using DTranslate.Views;
+
+namespace DTranslate;
+
+/// <summary>
+/// Starts in the tray only. Everything visible — the translation popup and the settings — is
+/// opened from a shortcut or from the tray menu.
+/// </summary>
+public partial class App : Application
+{
+    private const string InstanceName = "DTranslate.SingleInstance";
+    private const string ActivateEventName = "DTranslate.OpenSettings";
+
+    private Mutex? _instanceMutex;
+    private EventWaitHandle? _activateEvent;
+    private RegisteredWaitHandle? _activateWait;
+
+    private SettingsStore _settings = null!;
+    private HostWindow _host = null!;
+    private TrayIcon _tray = null!;
+    private HotkeyService _hotkeys = null!;
+    private TranslationService _translations = null!;
+    private TranslationPopup _popup = null!;
+    private LoadingBar _loading = null!;
+    private SettingsWindow? _settingsWindow;
+
+    protected override void OnStartup(StartupEventArgs e)
+    {
+        var watch = Stopwatch.StartNew();
+        base.OnStartup(e);
+
+        if (!ClaimSingleInstance())
+        {
+            Shutdown();
+            return;
+        }
+
+        _settings = new SettingsStore();
+        if (e.Args.Contains("--log", StringComparer.OrdinalIgnoreCase)) Log.Enable(_settings.Directory);
+        // A tray app has no window to show a crash in; log it and keep running.
+        DispatcherUnhandledException += (_, args) =>
+        {
+            Log.Info($"Unhandled error: {args.Exception}");
+            args.Handled = true;
+        };
+        ApplyTheme(_settings.Current.Theme);
+
+        _host = new HostWindow();
+        _tray = new TrayIcon(_host);
+        _tray.SettingsRequested += OpenSettings;
+        _tray.ExitRequested += () => Shutdown();
+
+        _translations = new TranslationService(_settings);
+        _translations.DeepL.KeyRejected += () => Dispatcher.BeginInvoke(() =>
+            _tray.Notify("DeepL", "Ключ API отклонён. Используется бесплатный веб-доступ — проверьте ключ в настройках."));
+        _translations.WarmUp(_settings.Current.Translator);
+
+        var clipboard = new ClipboardService(_host);
+        var actions = new Actions(clipboard, _translations, _settings, _tray);
+        _popup = new TranslationPopup(_translations, _settings, actions.ReplaceFromPopupAsync, actions.Copy);
+        _loading = new LoadingBar();
+        actions.AttachViews(_popup, _loading);
+
+        _hotkeys = new HotkeyService(_host);
+        _hotkeys.Pressed += actions.Run;
+        var failed = ApplyHotkeys();
+        if (failed.Count > 0)
+        {
+            _tray.Notify("Горячие клавиши не назначены",
+                $"Сочетания заняты другой программой: {string.Join(", ", failed)}. Измените их в настройках.");
+        }
+
+        _settings.Changed += OnSettingsChanged;
+        Log.Info($"Started in {watch.ElapsedMilliseconds} ms (since process start {(DateTime.Now - Process.GetCurrentProcess().StartTime).TotalMilliseconds:F0} ms)");
+
+        // After the tray icon is up: render the popup once off-screen so its first real show is instant.
+        Dispatcher.BeginInvoke(() =>
+        {
+            var prewarm = Stopwatch.StartNew();
+            _popup.Prewarm();
+            _loading.Prewarm();
+            Log.Info($"Popup prewarmed in {prewarm.ElapsedMilliseconds} ms");
+        }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+    }
+
+    private List<string> ApplyHotkeys()
+    {
+        var s = _settings.Current;
+        var gestures = new Dictionary<HotkeyAction, HotkeyGesture>
+        {
+            [HotkeyAction.ShowTranslation] = HotkeyGesture.Parse(s.ShowTranslationHotkey),
+            [HotkeyAction.Replace] = HotkeyGesture.Parse(s.ReplaceHotkey),
+            [HotkeyAction.FixLayout] = HotkeyGesture.Parse(s.FixLayoutHotkey),
+        };
+        return _hotkeys.Apply(gestures).Select(a => gestures[a].ToString()).ToList();
+    }
+
+    private void OnSettingsChanged(AppSettings settings)
+    {
+        ApplyHotkeys();
+        ApplyTheme(settings.Theme);
+    }
+
+    private ThemeKind? _appliedTheme;
+
+    private void ApplyTheme(ThemeKind theme)
+    {
+        if (_appliedTheme == theme) return;
+        _appliedTheme = theme;
+        ThemeMode = theme switch
+        {
+            ThemeKind.Light => ThemeMode.Light,
+            ThemeKind.Dark => ThemeMode.Dark,
+            _ => ThemeMode.System,
+        };
+    }
+
+    private void OpenSettings()
+    {
+        if (_settingsWindow is null)
+        {
+            _settingsWindow = new SettingsWindow(_settings, _hotkeys);
+            _settingsWindow.Closed += (_, _) => _settingsWindow = null;
+            _settingsWindow.Show();
+        }
+        if (_settingsWindow.WindowState == WindowState.Minimized) _settingsWindow.WindowState = WindowState.Normal;
+        Win32.ForceForeground(new System.Windows.Interop.WindowInteropHelper(_settingsWindow).Handle);
+        _settingsWindow.Activate();
+    }
+
+    /// <summary>
+    /// Only one copy runs. Starting it again opens the settings of the running copy instead.
+    /// </summary>
+    private bool ClaimSingleInstance()
+    {
+        _instanceMutex = new Mutex(true, InstanceName, out var created);
+        if (!created)
+        {
+            try
+            {
+                using var signal = EventWaitHandle.OpenExisting(ActivateEventName);
+                signal.Set();
+            }
+            catch (WaitHandleCannotBeOpenedException)
+            {
+            }
+            _instanceMutex.Dispose();
+            _instanceMutex = null;
+            return false;
+        }
+
+        _activateEvent = new EventWaitHandle(false, EventResetMode.AutoReset, ActivateEventName);
+        _activateWait = ThreadPool.RegisterWaitForSingleObject(_activateEvent,
+            (_, _) => Dispatcher.BeginInvoke(OpenSettings), null, Timeout.Infinite, executeOnlyOnce: false);
+        return true;
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        _activateWait?.Unregister(null);
+        _activateEvent?.Dispose();
+        _tray?.Dispose();
+        _host?.Dispose();
+        if (_instanceMutex is not null)
+        {
+            _instanceMutex.ReleaseMutex();
+            _instanceMutex.Dispose();
+        }
+        base.OnExit(e);
+    }
+}

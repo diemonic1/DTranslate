@@ -1,0 +1,228 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using DTranslate.Input;
+using DTranslate.Settings;
+using DTranslate.Translation;
+
+namespace DTranslate.Views;
+
+/// <summary>Settings. Every change is applied and saved immediately.</summary>
+public partial class SettingsWindow : Window
+{
+    private static readonly double[] FontSizes = [12, 13, 14, 15, 16, 18, 20, 24];
+
+    private readonly SettingsStore _settings;
+    private readonly HotkeyService _hotkeys;
+    private readonly Dictionary<TextBox, (HotkeyAction Action, TextBlock Error)> _hotkeyBoxes;
+    private bool _loading;
+
+    internal SettingsWindow(SettingsStore settings, HotkeyService hotkeys)
+    {
+        _settings = settings;
+        _hotkeys = hotkeys;
+        InitializeComponent();
+
+        _hotkeyBoxes = new()
+        {
+            [ShowHotkeyBox] = (HotkeyAction.ShowTranslation, ShowHotkeyError),
+            [ReplaceHotkeyBox] = (HotkeyAction.Replace, ReplaceHotkeyError),
+            [LayoutHotkeyBox] = (HotkeyAction.FixLayout, LayoutHotkeyError),
+        };
+        foreach (var box in _hotkeyBoxes.Keys)
+        {
+            box.GotKeyboardFocus += HotkeyBox_GotFocus;
+            box.LostKeyboardFocus += HotkeyBox_LostFocus;
+            box.PreviewKeyDown += HotkeyBox_PreviewKeyDown;
+        }
+
+        MainLanguageCombo.ItemsSource = Languages.Selectable;
+        AlternateLanguageCombo.ItemsSource = Languages.Selectable;
+        FontSizeCombo.ItemsSource = FontSizes;
+
+        Load();
+        // Nothing is focused at first, so no hotkey box starts recording by itself.
+        Loaded += (_, _) => Keyboard.ClearFocus();
+        // Never leave the shortcuts suspended once the user is no longer recording one.
+        Deactivated += (_, _) => Keyboard.ClearFocus();
+        Closed += (_, _) =>
+        {
+            _hotkeys.Resume();
+            _settings.Changed -= OnSettingsChanged;
+        };
+        _settings.Changed += OnSettingsChanged;
+    }
+
+    private void Load()
+    {
+        _loading = true;
+        var s = _settings.Current;
+        ShowHotkeyBox.Text = Display(s.ShowTranslationHotkey);
+        ReplaceHotkeyBox.Text = Display(s.ReplaceHotkey);
+        LayoutHotkeyBox.Text = Display(s.FixLayoutHotkey);
+
+        TranslatorCombo.SelectedIndex = s.Translator == TranslatorKind.DeepL ? 1 : 0;
+        MainLanguageCombo.SelectedItem = Languages.Selectable.FirstOrDefault(l => l.Code == Languages.Base(s.MainLanguage));
+        AlternateLanguageCombo.SelectedItem = Languages.Selectable.FirstOrDefault(l => l.Code == Languages.Base(s.AlternateLanguage));
+        DeepLKeyBox.Password = s.DeepLApiKey;
+
+        ThemeCombo.SelectedIndex = (int)s.Theme;
+        FontSizeCombo.SelectedItem = FontSizes.OrderBy(f => Math.Abs(f - s.PopupFontSize)).First();
+        PlacementCombo.SelectedIndex = (int)s.PopupPlacement;
+        _loading = false;
+
+        RefreshHotkeyErrors();
+    }
+
+    // Registration results are known only after the app re-applies the shortcuts.
+    private void OnSettingsChanged(AppSettings _) => Dispatcher.BeginInvoke(RefreshHotkeyErrors);
+
+    private static string Display(string gesture) =>
+        HotkeyGesture.Parse(gesture) is { IsEmpty: false } parsed ? parsed.ToString() : "Нет";
+
+    // ---- Hotkey recording -------------------------------------------------------------------
+
+    private void HotkeyBox_GotFocus(object sender, KeyboardFocusChangedEventArgs e)
+    {
+        // Our own shortcuts would swallow the keys being recorded.
+        _hotkeys.Suspend();
+        ((TextBox)sender).Text = "Нажмите сочетание…";
+    }
+
+    private void HotkeyBox_LostFocus(object sender, KeyboardFocusChangedEventArgs e)
+    {
+        var box = (TextBox)sender;
+        box.Text = Display(Get(_hotkeyBoxes[box].Action));
+        // Another hotkey box may be taking focus; it suspends again right away.
+        _hotkeys.Resume();
+        RefreshHotkeyErrors();
+    }
+
+    private void HotkeyBox_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        e.Handled = true;
+        var box = (TextBox)sender;
+        var (action, error) = _hotkeyBoxes[box];
+        var key = e.Key == Key.System ? e.SystemKey : e.Key;
+        var modifiers = Keyboard.Modifiers;
+        if (IsWinDown()) modifiers |= ModifierKeys.Windows;
+
+        switch (key)
+        {
+            case Key.Escape when modifiers == ModifierKeys.None:
+                Keyboard.ClearFocus();
+                return;
+            case Key.Delete or Key.Back when modifiers == ModifierKeys.None:
+                Set(action, "");
+                Keyboard.ClearFocus();
+                return;
+            case Key.Tab when modifiers == ModifierKeys.None:
+                Keyboard.ClearFocus();
+                return;
+        }
+
+        if (HotkeyGesture.IsModifierKey(key))
+        {
+            box.Text = modifiers != ModifierKeys.None ? PartialText(modifiers) : "Нажмите сочетание…";
+            return;
+        }
+
+        var gesture = new HotkeyGesture(modifiers, key);
+        if (!gesture.IsValid)
+        {
+            ShowError(error, "Нужен хотя бы один из Ctrl, Alt, Shift или Win.");
+            return;
+        }
+
+        var duplicate = _hotkeyBoxes.Values.FirstOrDefault(v =>
+            v.Action != action && HotkeyGesture.Parse(Get(v.Action)) == gesture);
+        if (duplicate.Error is not null)
+        {
+            ShowError(error, "Это сочетание уже назначено другому действию.");
+            return;
+        }
+
+        Set(action, gesture.ToString());
+        Keyboard.ClearFocus();
+    }
+
+    private static string PartialText(ModifierKeys modifiers)
+    {
+        var parts = new List<string>();
+        if ((modifiers & ModifierKeys.Control) != 0) parts.Add("Ctrl");
+        if ((modifiers & ModifierKeys.Alt) != 0) parts.Add("Alt");
+        if ((modifiers & ModifierKeys.Shift) != 0) parts.Add("Shift");
+        if ((modifiers & ModifierKeys.Windows) != 0) parts.Add("Win");
+        return string.Join("+", parts) + "+…";
+    }
+
+    private static bool IsWinDown() => Keyboard.IsKeyDown(Key.LWin) || Keyboard.IsKeyDown(Key.RWin);
+
+    private string Get(HotkeyAction action) => action switch
+    {
+        HotkeyAction.ShowTranslation => _settings.Current.ShowTranslationHotkey,
+        HotkeyAction.Replace => _settings.Current.ReplaceHotkey,
+        _ => _settings.Current.FixLayoutHotkey,
+    };
+
+    private void Set(HotkeyAction action, string value) => _settings.Update(s =>
+    {
+        switch (action)
+        {
+            case HotkeyAction.ShowTranslation: s.ShowTranslationHotkey = value; break;
+            case HotkeyAction.Replace: s.ReplaceHotkey = value; break;
+            default: s.FixLayoutHotkey = value; break;
+        }
+    });
+
+    private void RefreshHotkeyErrors()
+    {
+        if (_hotkeys.IsSuspended) return;
+        foreach (var (_, (action, error)) in _hotkeyBoxes)
+        {
+            var gesture = HotkeyGesture.Parse(Get(action));
+            if (gesture.IsValid && !_hotkeys.IsRegistered(action))
+                ShowError(error, "Сочетание занято другой программой — выберите другое.");
+            else
+                error.Visibility = Visibility.Collapsed;
+        }
+    }
+
+    private static void ShowError(TextBlock error, string message)
+    {
+        error.Text = message;
+        error.Visibility = Visibility.Visible;
+    }
+
+    // ---- Other settings ---------------------------------------------------------------------
+
+    private void Translation_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loading) return;
+        _settings.Update(s =>
+        {
+            s.Translator = TranslatorCombo.SelectedIndex == 1 ? TranslatorKind.DeepL : TranslatorKind.Google;
+            if (MainLanguageCombo.SelectedItem is Languages.Language main) s.MainLanguage = main.Code;
+            if (AlternateLanguageCombo.SelectedItem is Languages.Language alternate) s.AlternateLanguage = alternate.Code;
+        });
+    }
+
+    private void DeepLKey_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        _settings.Update(s => s.DeepLApiKey = DeepLKeyBox.Password.Trim());
+    }
+
+    private void Appearance_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loading) return;
+        _settings.Update(s =>
+        {
+            s.Theme = (ThemeKind)Math.Max(0, ThemeCombo.SelectedIndex);
+            if (FontSizeCombo.SelectedItem is double size) s.PopupFontSize = size;
+            s.PopupPlacement = (PopupPlacement)Math.Max(0, PlacementCombo.SelectedIndex);
+        });
+    }
+
+    private void Close_Click(object sender, RoutedEventArgs e) => Close();
+}

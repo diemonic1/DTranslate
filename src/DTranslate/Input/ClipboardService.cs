@@ -1,0 +1,343 @@
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using DTranslate.Native;
+using DTranslate.Util;
+
+namespace DTranslate.Input;
+
+/// <summary>
+/// Reads the selection of another program through a synthesized Ctrl+C, and pastes text into it
+/// through Ctrl+V, leaving the user's clipboard as it was in both cases.
+/// </summary>
+internal sealed class ClipboardService
+{
+    private readonly HostWindow _host;
+    private readonly uint _excludeFromMonitoring;
+    private readonly uint _canIncludeInHistory;
+    private readonly uint _canUploadToCloud;
+
+    // Text waiting for the target program to ask for it (delayed rendering, see PasteAsync).
+    private string? _pendingText;
+    private TaskCompletionSource? _rendered;
+    private bool _busy;
+
+    public ClipboardService(HostWindow host)
+    {
+        _host = host;
+        _host.AddHandler(OnMessage);
+        _excludeFromMonitoring = Win32.RegisterClipboardFormat("ExcludeClipboardContentFromMonitorProcessing");
+        _canIncludeInHistory = Win32.RegisterClipboardFormat("CanIncludeInClipboardHistory");
+        _canUploadToCloud = Win32.RegisterClipboardFormat("CanUploadToCloudClipboard");
+    }
+
+    /// <summary>
+    /// Copies the selection of the foreground program. Returns null when nothing was copied
+    /// (no selection, or the program ignores Ctrl+C).
+    /// </summary>
+    public async Task<string?> CaptureSelectionAsync(HotkeyGesture trigger)
+    {
+        if (_busy) return null;
+        _busy = true;
+        try
+        {
+            if (!await KeyboardInjector.WaitForReleaseAsync(trigger))
+            {
+                Log.Info("Capture skipped: shortcut keys were never released");
+                return null;
+            }
+
+            var snapshot = Snapshot.Take(_host.Handle);
+            if (snapshot is null)
+            {
+                Log.Info("Capture skipped: clipboard is locked by another program");
+                return null;
+            }
+
+            var watch = Stopwatch.StartNew();
+            var before = Win32.GetClipboardSequenceNumber();
+            string? text = null;
+            if (KeyboardInjector.SendCopy())
+            {
+                while (watch.ElapsedMilliseconds < 500)
+                {
+                    await Task.Delay(10);
+                    if (Win32.GetClipboardSequenceNumber() == before) continue;
+                    // The owner may still be adding formats; text usually arrives in the same pass.
+                    text = ReadText();
+                    if (text is not null) break;
+                }
+            }
+            Log.Info($"Capture: {(text is null ? "no text" : $"{text.Length} chars")} in {watch.ElapsedMilliseconds} ms");
+
+            Restore(snapshot);
+            return string.IsNullOrWhiteSpace(text) ? null : text;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    /// <summary>
+    /// Pastes <paramref name="text"/> into the foreground program, then restores the clipboard.
+    /// </summary>
+    /// <remarks>
+    /// The text is offered with delayed rendering: Windows asks us for it (WM_RENDERFORMAT) at the
+    /// moment the target reads it. That tells us exactly when the paste has happened, so the old
+    /// clipboard can be put back without guessing a delay — and without the target ever pasting the
+    /// old content because we restored too early.
+    /// </remarks>
+    public async Task<bool> PasteAsync(string text, HotkeyGesture trigger)
+    {
+        if (_busy) return false;
+        _busy = true;
+        try
+        {
+            if (!await KeyboardInjector.WaitForReleaseAsync(trigger)) return false;
+
+            var snapshot = Snapshot.Take(_host.Handle);
+            if (snapshot is null) return false;
+
+            _pendingText = text;
+            _rendered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            if (!OfferDelayed())
+            {
+                _pendingText = null;
+                return false;
+            }
+
+            var watch = Stopwatch.StartNew();
+            var sent = KeyboardInjector.SendPaste();
+            if (sent)
+            {
+                await Task.WhenAny(_rendered.Task, Task.Delay(1500));
+                // Give the target time to finish reading the data it was handed.
+                await Task.Delay(_rendered.Task.IsCompleted ? 150 : 0);
+                var minimum = 300 - (int)watch.ElapsedMilliseconds;
+                if (minimum > 0) await Task.Delay(minimum);
+            }
+            Log.Info($"Paste: rendered={_rendered.Task.IsCompleted} after {watch.ElapsedMilliseconds} ms");
+
+            _pendingText = null;
+            Restore(snapshot);
+            return sent;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    /// <summary>Puts plain text on the clipboard as a normal copy (it shows in clipboard history).</summary>
+    public bool SetText(string text)
+    {
+        if (!Open()) return false;
+        try
+        {
+            Win32.EmptyClipboard();
+            return SetUnicodeText(text);
+        }
+        finally
+        {
+            Win32.CloseClipboard();
+        }
+    }
+
+    private bool OfferDelayed()
+    {
+        if (!Open()) return false;
+        try
+        {
+            Win32.EmptyClipboard();
+            Win32.SetClipboardData(Win32.CF_UNICODETEXT, 0);
+            MarkPrivate();
+            return true;
+        }
+        finally
+        {
+            Win32.CloseClipboard();
+        }
+    }
+
+    private bool OnMessage(int msg, nint wParam, nint lParam)
+    {
+        switch (msg)
+        {
+            case Win32.WM_RENDERFORMAT:
+                // The clipboard is already open by whoever asked; just hand over the data.
+                if ((uint)wParam == Win32.CF_UNICODETEXT && _pendingText is not null)
+                {
+                    SetUnicodeText(_pendingText);
+                    _rendered?.TrySetResult();
+                }
+                return true;
+
+            case Win32.WM_RENDERALLFORMATS:
+                // We are exiting while still owning delayed data: render it so it is not lost.
+                if (_pendingText is not null && Win32.OpenClipboard(_host.Handle))
+                {
+                    SetUnicodeText(_pendingText);
+                    Win32.CloseClipboard();
+                }
+                return true;
+
+            default:
+                return false;
+        }
+    }
+
+    private void Restore(Snapshot snapshot)
+    {
+        if (!Open()) return;
+        try
+        {
+            Win32.EmptyClipboard();
+            foreach (var (format, data) in snapshot.Items) SetBytes(format, data);
+            MarkPrivate();
+        }
+        finally
+        {
+            Win32.CloseClipboard();
+        }
+    }
+
+    /// <summary>
+    /// Keeps our own clipboard traffic (restores, pasted text) out of Win+V history and clipboard
+    /// managers that honour these documented formats.
+    /// </summary>
+    private void MarkPrivate()
+    {
+        Span<byte> zero = stackalloc byte[4];
+        if (_excludeFromMonitoring != 0) SetBytes(_excludeFromMonitoring, zero);
+        if (_canIncludeInHistory != 0) SetBytes(_canIncludeInHistory, zero);
+        if (_canUploadToCloud != 0) SetBytes(_canUploadToCloud, zero);
+    }
+
+    private bool Open()
+    {
+        for (var attempt = 0; attempt < 10; attempt++)
+        {
+            if (Win32.OpenClipboard(_host.Handle)) return true;
+            Thread.Sleep(10);
+        }
+        Log.Info($"OpenClipboard failed, error {Marshal.GetLastPInvokeError()}");
+        return false;
+    }
+
+    private string? ReadText()
+    {
+        if (!Win32.IsClipboardFormatAvailable(Win32.CF_UNICODETEXT)) return null;
+        return Open() ? ReadOpenedText() : null;
+    }
+
+    /// <summary>Reads CF_UNICODETEXT from the already opened clipboard and closes it.</summary>
+    private static unsafe string? ReadOpenedText()
+    {
+        try
+        {
+            var handle = Win32.GetClipboardData(Win32.CF_UNICODETEXT);
+            if (handle == 0) return null;
+            var pointer = Win32.GlobalLock(handle);
+            if (pointer == 0) return null;
+            try
+            {
+                var maxChars = (int)((long)Win32.GlobalSize(handle) / 2);
+                var span = new ReadOnlySpan<char>((void*)pointer, maxChars);
+                var end = span.IndexOf('\0');
+                return new string(end >= 0 ? span[..end] : span);
+            }
+            finally
+            {
+                Win32.GlobalUnlock(handle);
+            }
+        }
+        finally
+        {
+            Win32.CloseClipboard();
+        }
+    }
+
+    private static bool SetUnicodeText(string text)
+    {
+        var bytes = new byte[(text.Length + 1) * 2];
+        MemoryMarshal.AsBytes(text.AsSpan()).CopyTo(bytes);
+        return SetBytes(Win32.CF_UNICODETEXT, bytes);
+    }
+
+    private static unsafe bool SetBytes(uint format, ReadOnlySpan<byte> data)
+    {
+        var handle = Win32.GlobalAlloc(Win32.GMEM_MOVEABLE, (nuint)Math.Max(data.Length, 1));
+        if (handle == 0) return false;
+        var pointer = Win32.GlobalLock(handle);
+        if (pointer == 0)
+        {
+            Win32.GlobalFree(handle);
+            return false;
+        }
+        data.CopyTo(new Span<byte>((void*)pointer, data.Length));
+        Win32.GlobalUnlock(handle);
+
+        if (Win32.SetClipboardData(format, handle) != 0) return true;
+        Win32.GlobalFree(handle);
+        return false;
+    }
+
+    /// <summary>A copy of every memory-backed clipboard format, taken before we touch the clipboard.</summary>
+    private sealed unsafe class Snapshot
+    {
+        public List<(uint Format, byte[] Data)> Items { get; } = new();
+
+        public static Snapshot? Take(nint owner)
+        {
+            var opened = false;
+            for (var attempt = 0; attempt < 10 && !opened; attempt++)
+            {
+                opened = Win32.OpenClipboard(owner);
+                if (!opened) Thread.Sleep(10);
+            }
+            if (!opened) return null;
+
+            try
+            {
+                var snapshot = new Snapshot();
+                var hasUnicode = Win32.IsClipboardFormatAvailable(Win32.CF_UNICODETEXT);
+                uint format = 0;
+                while ((format = Win32.EnumClipboardFormats(format)) != 0)
+                {
+                    if (!IsMemoryFormat(format)) continue;
+                    // Windows synthesizes these from CF_UNICODETEXT again on its own.
+                    if (hasUnicode && format is Win32.CF_TEXT or Win32.CF_OEMTEXT) continue;
+
+                    var handle = Win32.GetClipboardData(format);
+                    if (handle == 0) continue;
+                    var size = (long)Win32.GlobalSize(handle);
+                    if (size <= 0) continue;
+                    var pointer = Win32.GlobalLock(handle);
+                    if (pointer == 0) continue;
+                    try
+                    {
+                        snapshot.Items.Add((format, new ReadOnlySpan<byte>((void*)pointer, (int)size).ToArray()));
+                    }
+                    finally
+                    {
+                        Win32.GlobalUnlock(handle);
+                    }
+                }
+                return snapshot;
+            }
+            finally
+            {
+                Win32.CloseClipboard();
+            }
+        }
+
+        /// <summary>Formats whose data is GDI or private handles rather than global memory are skipped.</summary>
+        private static bool IsMemoryFormat(uint format) => format switch
+        {
+            Win32.CF_BITMAP or Win32.CF_METAFILEPICT or Win32.CF_PALETTE or Win32.CF_ENHMETAFILE => false,
+            Win32.CF_OWNERDISPLAY or Win32.CF_DSPBITMAP or Win32.CF_DSPMETAFILEPICT or Win32.CF_DSPENHMETAFILE => false,
+            >= Win32.CF_PRIVATEFIRST and <= Win32.CF_GDIOBJLAST => false,
+            _ => true,
+        };
+    }
+}

@@ -1,0 +1,21 @@
+<Window x:Class="DTranslate.Views.LoadingBar"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="DTranslate — загрузка"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        ResizeMode="NoResize" ShowInTaskbar="False" ShowActivated="False" Topmost="True"
+        Width="44" Height="5" WindowStartupLocation="Manual">
+
+    <!-- A thin rounded track with a short segment sweeping across it, like the classic QTranslate. -->
+    <Border x:Name="Track" CornerRadius="2.5" Background="#66808080">
+        <Border.Clip>
+            <RectangleGeometry Rect="0,0,44,5" RadiusX="2.5" RadiusY="2.5" />
+        </Border.Clip>
+        <Border Width="14" HorizontalAlignment="Left" CornerRadius="2.5"
+                Background="{DynamicResource AccentFillColorDefaultBrush}">
+            <Border.RenderTransform>
+                <TranslateTransform x:Name="Segment" X="-14" />
+            </Border.RenderTransform>
+        </Border>
+    </Border>
+</Window>

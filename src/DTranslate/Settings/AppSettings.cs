@@ -1,0 +1,55 @@
+using System.Text.Json.Serialization;
+
+namespace DTranslate.Settings;
+
+public enum TranslatorKind
+{
+    Google,
+    DeepL,
+}
+
+public enum PopupPlacement
+{
+    /// <summary>Above the selected text, so the popup does not cover it.</summary>
+    AboveText,
+
+    /// <summary>Next to the mouse cursor.</summary>
+    NearCursor,
+}
+
+public enum ThemeKind
+{
+    System,
+    Light,
+    Dark,
+}
+
+/// <summary>Everything the user can change. Stored as <c>settings.json</c>.</summary>
+public sealed class AppSettings
+{
+    public string ShowTranslationHotkey { get; set; } = "Ctrl+Space";
+    public string ReplaceHotkey { get; set; } = "Ctrl+Alt+Space";
+    public string FixLayoutHotkey { get; set; } = "Ctrl+Q";
+
+    public TranslatorKind Translator { get; set; } = TranslatorKind.Google;
+
+    /// <summary>Language text is translated into.</summary>
+    public string MainLanguage { get; set; } = "ru";
+
+    /// <summary>Language used instead when the text is already in <see cref="MainLanguage"/>.</summary>
+    public string AlternateLanguage { get; set; } = "en";
+
+    public string DeepLApiKey { get; set; } = "";
+
+    public ThemeKind Theme { get; set; } = ThemeKind.System;
+
+    public double PopupFontSize { get; set; } = 14;
+
+    public PopupPlacement PopupPlacement { get; set; } = PopupPlacement.AboveText;
+
+    public AppSettings Clone() => (AppSettings)MemberwiseClone();
+}
+
+[JsonSourceGenerationOptions(WriteIndented = true, UseStringEnumConverter = true)]
+[JsonSerializable(typeof(AppSettings))]
+internal sealed partial class SettingsJsonContext : JsonSerializerContext;

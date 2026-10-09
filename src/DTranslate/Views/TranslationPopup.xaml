@@ -1,0 +1,93 @@
+<Window x:Class="DTranslate.Views.TranslationPopup"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="DTranslate — перевод"
+        WindowStyle="SingleBorderWindow"
+        ResizeMode="NoResize"
+        ShowInTaskbar="False"
+        ShowActivated="False"
+        Topmost="True"
+        SizeToContent="WidthAndHeight"
+        MinWidth="360" MaxWidth="600"
+        WindowStartupLocation="Manual"
+        Background="{DynamicResource SolidBackgroundFillColorBaseBrush}"
+        Foreground="{DynamicResource TextFillColorPrimaryBrush}">
+
+    <!-- WindowChrome removes the title bar but keeps the native border, shadow and rounded corners. -->
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="0" ResizeBorderThickness="0" GlassFrameThickness="0,0,0,1"
+                      UseAeroCaptionButtons="False" CornerRadius="8" />
+    </WindowChrome.WindowChrome>
+
+    <Window.Resources>
+        <!-- Icon-only toolbar buttons: same size, same colour, tooltip shown at once. -->
+        <Style x:Key="IconButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Width" Value="34" />
+            <Setter Property="Height" Value="30" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Margin" Value="2,0,0,0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="ToolTipService.InitialShowDelay" Value="0" />
+            <Setter Property="ToolTipService.BetweenShowDelay" Value="0" />
+            <Setter Property="ToolTipService.ShowOnDisabled" Value="True" />
+        </Style>
+        <Style x:Key="Glyph" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets" />
+            <Setter Property="FontSize" Value="16" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+    </Window.Resources>
+
+    <Grid Margin="12,8,10,12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Header: drag handle with the direction, then copy, replace, translator, pin. -->
+        <DockPanel x:Name="Header" Grid.Row="0" Background="Transparent" Margin="0,0,0,6"
+                   MouseLeftButtonDown="Header_MouseLeftButtonDown">
+            <StackPanel x:Name="ActionsPanel" DockPanel.Dock="Right" Orientation="Horizontal">
+                <Button x:Name="CopyButton" Style="{StaticResource IconButton}" Click="Copy_Click"
+                        AutomationProperties.Name="Копировать" ToolTip="Скопировать перевод и закрыть окно">
+                    <TextBlock Style="{StaticResource Glyph}" Text="&#xE8C8;" />
+                </Button>
+                <Button x:Name="ReplaceButton" Style="{StaticResource IconButton}" Click="Replace_Click"
+                        AutomationProperties.Name="Заменить" ToolTip="Заменить выделенный текст переводом">
+                    <TextBlock Style="{StaticResource Glyph}" Text="&#xE8AB;" />
+                </Button>
+                <Button x:Name="TranslatorButton" Style="{StaticResource IconButton}" Click="Translator_Click"
+                        AutomationProperties.Name="Переключить переводчик">
+                    <!-- The service logo as a single-colour mask, painted in the button's text colour. -->
+                    <Rectangle Width="17" Height="17" RenderOptions.BitmapScalingMode="HighQuality"
+                               Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}">
+                        <Rectangle.OpacityMask>
+                            <ImageBrush x:Name="TranslatorIcon" Stretch="Uniform" />
+                        </Rectangle.OpacityMask>
+                    </Rectangle>
+                </Button>
+                <Button x:Name="PinButton" Style="{StaticResource IconButton}" Click="Pin_Click"
+                        AutomationProperties.Name="Закрепить" ToolTip="Закрепить поверх всех окон">
+                    <TextBlock x:Name="PinGlyph" Style="{StaticResource Glyph}" Text="&#xE718;" />
+                </Button>
+            </StackPanel>
+            <TextBlock x:Name="DirectionText" VerticalAlignment="Center" Margin="2,0,12,0"
+                       FontSize="12" TextTrimming="CharacterEllipsis"
+                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+        </DockPanel>
+
+        <ProgressBar x:Name="Progress" Grid.Row="1" IsIndeterminate="True" Height="3" Margin="0,0,0,6"
+                     Visibility="Collapsed" />
+
+        <TextBox x:Name="ResultBox" Grid.Row="2"
+                 IsReadOnly="True" TextWrapping="Wrap" AcceptsReturn="True"
+                 BorderThickness="0" Background="Transparent" Padding="2,4"
+                 MinHeight="40" MaxHeight="420"
+                 VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                 FontSize="14" />
+    </Grid>
+</Window>
