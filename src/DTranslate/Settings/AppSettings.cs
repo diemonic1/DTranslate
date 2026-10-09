@@ -47,6 +47,9 @@ public sealed class AppSettings
 
     public PopupPlacement PopupPlacement { get; set; } = PopupPlacement.AboveText;
 
+    /// <summary>Run with no tray icon at all; settings open by starting the exe again.</summary>
+    public bool HideTrayIcon { get; set; }
+
     public AppSettings Clone() => (AppSettings)MemberwiseClone();
 }
 

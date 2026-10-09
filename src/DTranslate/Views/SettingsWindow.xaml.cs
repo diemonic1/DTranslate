@@ -14,13 +14,15 @@ public partial class SettingsWindow : Window
 
     private readonly SettingsStore _settings;
     private readonly HotkeyService _hotkeys;
+    private readonly Action _exitApp;
     private readonly Dictionary<TextBox, (HotkeyAction Action, TextBlock Error)> _hotkeyBoxes;
     private bool _loading;
 
-    internal SettingsWindow(SettingsStore settings, HotkeyService hotkeys)
+    internal SettingsWindow(SettingsStore settings, HotkeyService hotkeys, Action exitApp)
     {
         _settings = settings;
         _hotkeys = hotkeys;
+        _exitApp = exitApp;
         InitializeComponent();
 
         _hotkeyBoxes = new()
@@ -69,6 +71,7 @@ public partial class SettingsWindow : Window
         ThemeCombo.SelectedIndex = (int)s.Theme;
         FontSizeCombo.SelectedItem = FontSizes.OrderBy(f => Math.Abs(f - s.PopupFontSize)).First();
         PlacementCombo.SelectedIndex = (int)s.PopupPlacement;
+        HideTrayCheck.IsChecked = s.HideTrayIcon;
         _loading = false;
 
         RefreshHotkeyErrors();
@@ -223,6 +226,14 @@ public partial class SettingsWindow : Window
             s.PopupPlacement = (PopupPlacement)Math.Max(0, PlacementCombo.SelectedIndex);
         });
     }
+
+    private void HideTray_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        _settings.Update(s => s.HideTrayIcon = HideTrayCheck.IsChecked == true);
+    }
+
+    private void Exit_Click(object sender, RoutedEventArgs e) => _exitApp();
 
     private void Close_Click(object sender, RoutedEventArgs e) => Close();
 }

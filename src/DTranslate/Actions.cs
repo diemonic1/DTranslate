@@ -108,7 +108,7 @@ internal sealed class Actions
         var text = await _clipboard.CaptureSelectionAsync(trigger);
         if (text is null)
         {
-            _tray.Notify("DTranslate", "Не удалось получить выделенный текст.");
+            Report("DTranslate", "Не удалось получить выделенный текст.");
             return;
         }
 
@@ -119,7 +119,7 @@ internal sealed class Actions
         }
         catch (TranslationException e)
         {
-            _tray.Notify("Перевод не выполнен", e.Message);
+            Report("Перевод не выполнен", e.Message);
             return;
         }
 
@@ -154,6 +154,16 @@ internal sealed class Actions
 
     public bool Copy(string text) => _clipboard.SetText(text);
 
+    /// <summary>
+    /// Tells the user about a problem: as a tray notification, or, when the tray icon is hidden
+    /// (no icon, no notifications), in the translation popup next to the cursor.
+    /// </summary>
+    public void Report(string title, string message)
+    {
+        if (_tray.IsVisible) _tray.Notify(title, message);
+        else _popup?.ShowMessage(message);
+    }
+
     /// <summary>Brings <paramref name="window"/> back to the front if needed, then pastes into it.</summary>
     private async Task<bool> PasteIntoAsync(nint window, string text, HotkeyGesture trigger)
     {
@@ -163,7 +173,7 @@ internal sealed class Actions
             for (var i = 0; i < 20 && Win32.GetForegroundWindow() != window; i++) await Task.Delay(10);
             if (Win32.GetForegroundWindow() != window)
             {
-                _tray.Notify("DTranslate", "Не удалось вернуться в исходное окно для вставки.");
+                Report("DTranslate", "Не удалось вернуться в исходное окно для вставки.");
                 return false;
             }
             await Task.Delay(30); // let the target restore its caret and selection

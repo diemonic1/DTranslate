@@ -10,8 +10,9 @@ using DTranslate.Views;
 namespace DTranslate;
 
 /// <summary>
-/// Starts in the tray only. Everything visible — the translation popup and the settings — is
-/// opened from a shortcut or from the tray menu.
+/// Starts in the background: in the tray, or with no icon at all when that is turned on.
+/// Everything visible — the translation popup and the settings — is opened from a shortcut,
+/// from the tray menu, or (settings) by starting the exe again.
 /// </summary>
 public partial class App : Application
 {
@@ -56,14 +57,16 @@ public partial class App : Application
         _tray = new TrayIcon(_host);
         _tray.SettingsRequested += OpenSettings;
         _tray.ExitRequested += () => Shutdown();
+        if (!_settings.Current.HideTrayIcon) _tray.Show();
 
         _translations = new TranslationService(_settings);
+        Actions? actionsRef = null;
         _translations.DeepL.KeyRejected += () => Dispatcher.BeginInvoke(() =>
-            _tray.Notify("DeepL", "Ключ API отклонён. Используется бесплатный веб-доступ — проверьте ключ в настройках."));
+            actionsRef?.Report("DeepL", "Ключ API отклонён. Используется бесплатный веб-доступ — проверьте ключ в настройках."));
         _translations.WarmUp(_settings.Current.Translator);
 
         var clipboard = new ClipboardService(_host);
-        var actions = new Actions(clipboard, _translations, _settings, _tray);
+        var actions = actionsRef = new Actions(clipboard, _translations, _settings, _tray);
         _popup = new TranslationPopup(_translations, _settings, actions.ReplaceFromPopupAsync, actions.Copy);
         _loading = new LoadingBar();
         actions.AttachViews(_popup, _loading);
@@ -73,8 +76,12 @@ public partial class App : Application
         var failed = ApplyHotkeys();
         if (failed.Count > 0)
         {
-            _tray.Notify("Горячие клавиши не назначены",
-                $"Сочетания заняты другой программой: {string.Join(", ", failed)}. Измените их в настройках.");
+            if (_tray.IsVisible)
+                _tray.Notify("Горячие клавиши не назначены",
+                    $"Сочетания заняты другой программой: {string.Join(", ", failed)}. Измените их в настройках.");
+            else
+                // Without an icon there is nowhere to say it; the settings show which ones failed.
+                Dispatcher.BeginInvoke(OpenSettings);
         }
 
         _settings.Changed += OnSettingsChanged;
@@ -106,6 +113,8 @@ public partial class App : Application
     {
         ApplyHotkeys();
         ApplyTheme(settings.Theme);
+        if (settings.HideTrayIcon) _tray.Hide();
+        else _tray.Show();
     }
 
     private ThemeKind? _appliedTheme;
@@ -126,7 +135,7 @@ public partial class App : Application
     {
         if (_settingsWindow is null)
         {
-            _settingsWindow = new SettingsWindow(_settings, _hotkeys);
+            _settingsWindow = new SettingsWindow(_settings, _hotkeys, () => Shutdown());
             _settingsWindow.Closed += (_, _) => _settingsWindow = null;
             _settingsWindow.Show();
         }

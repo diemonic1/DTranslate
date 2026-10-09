@@ -2,7 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="DTranslate — настройки"
-        Width="520" SizeToContent="Height" ResizeMode="CanMinimize"
+        Width="1000" SizeToContent="Height" ResizeMode="CanMinimize"
         WindowStartupLocation="CenterScreen">
 
     <Window.Resources>
@@ -46,129 +46,158 @@
         </Style>
     </Window.Resources>
 
-    <StackPanel Margin="24,6,24,20">
+    <Grid Margin="24,6,24,20">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="24" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
 
-        <!-- Hotkeys -->
-        <TextBlock Style="{StaticResource SectionHeader}" Text="Горячие клавиши" />
-        <Border Style="{StaticResource Card}">
-            <StackPanel>
+        <StackPanel Grid.Column="0">
+            <!-- Hotkeys -->
+            <TextBlock Style="{StaticResource SectionHeader}" Text="Горячие клавиши" />
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Style="{StaticResource Label}" Text="Показать перевод выделенного текста" />
+                        <TextBox x:Name="ShowHotkeyBox" Grid.Column="1" Style="{StaticResource HotkeyBox}" />
+                    </Grid>
+                    <TextBlock x:Name="ShowHotkeyError" Style="{StaticResource HotkeyError}" />
+
+                    <Grid Margin="0,10,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Style="{StaticResource Label}" Text="Заменить выделенный текст переводом" />
+                        <TextBox x:Name="ReplaceHotkeyBox" Grid.Column="1" Style="{StaticResource HotkeyBox}" />
+                    </Grid>
+                    <TextBlock x:Name="ReplaceHotkeyError" Style="{StaticResource HotkeyError}" />
+
+                    <Grid Margin="0,10,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Style="{StaticResource Label}" Text="Исправить раскладку выделенного текста" />
+                        <TextBox x:Name="LayoutHotkeyBox" Grid.Column="1" Style="{StaticResource HotkeyBox}" />
+                    </Grid>
+                    <TextBlock x:Name="LayoutHotkeyError" Style="{StaticResource HotkeyError}" />
+
+                    <TextBlock Style="{StaticResource Hint}" Margin="0,12,0,0"
+                               Text="Щёлкните по полю и нажмите новое сочетание. Delete — отключить, Esc — отмена." />
+                </StackPanel>
+            </Border>
+
+            <!-- Program -->
+            <TextBlock Style="{StaticResource SectionHeader}" Text="Программа" />
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <CheckBox x:Name="HideTrayCheck" Content="Скрыть значок в трее"
+                              Checked="HideTray_Changed" Unchecked="HideTray_Changed" />
+                    <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,0"
+                               Text="Программа будет работать в фоне. Чтобы открыть настройки, запустите DTranslate.exe ещё раз. Закрыть программу можно кнопкой «Выйти из программы» ниже или в диспетчере задач." />
+                </StackPanel>
+            </Border>
+
+        </StackPanel>
+
+        <StackPanel Grid.Column="2">
+            <!-- Translation -->
+            <TextBlock Style="{StaticResource SectionHeader}" Text="Перевод" />
+            <Border Style="{StaticResource Card}">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="200" />
                     </Grid.ColumnDefinitions>
-                    <TextBlock Style="{StaticResource Label}" Text="Показать перевод выделенного текста" />
-                    <TextBox x:Name="ShowHotkeyBox" Grid.Column="1" Style="{StaticResource HotkeyBox}" />
-                </Grid>
-                <TextBlock x:Name="ShowHotkeyError" Style="{StaticResource HotkeyError}" />
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
 
-                <Grid Margin="0,10,0,0">
+                    <TextBlock Style="{StaticResource Label}" Text="Переводчик" />
+                    <ComboBox x:Name="TranslatorCombo" Grid.Column="1" SelectionChanged="Translation_Changed">
+                        <ComboBoxItem Content="Google Translate" />
+                        <ComboBoxItem Content="DeepL" />
+                    </ComboBox>
+
+                    <TextBlock Grid.Row="1" Style="{StaticResource Label}" Margin="0,10,16,0" Text="Переводить на" />
+                    <ComboBox x:Name="MainLanguageCombo" Grid.Row="1" Grid.Column="1" Margin="0,10,0,0"
+                              SelectionChanged="Translation_Changed" />
+
+                    <TextBlock Grid.Row="2" Style="{StaticResource Label}" Margin="0,10,16,0"
+                               Text="Если текст уже на этом языке, то на" />
+                    <ComboBox x:Name="AlternateLanguageCombo" Grid.Row="2" Grid.Column="1" Margin="0,10,0,0"
+                              SelectionChanged="Translation_Changed" />
+
+                    <TextBlock Grid.Row="3" Style="{StaticResource Label}" Margin="0,10,16,0"
+                               Text="Ключ DeepL API (необязательно)" />
+                    <PasswordBox x:Name="DeepLKeyBox" Grid.Row="3" Grid.Column="1" Margin="0,10,0,0"
+                                 PasswordChanged="DeepLKey_Changed" />
+
+                    <TextBlock Grid.Row="4" Grid.ColumnSpan="2" Style="{StaticResource Hint}" Margin="0,8,0,0"
+                               Text="Без ключа DeepL работает через бесплатный веб-доступ с ограничением частоты запросов." />
+                </Grid>
+            </Border>
+
+            <!-- Appearance -->
+            <TextBlock Style="{StaticResource SectionHeader}" Text="Оформление" />
+            <Border Style="{StaticResource Card}">
+                <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="200" />
                     </Grid.ColumnDefinitions>
-                    <TextBlock Style="{StaticResource Label}" Text="Заменить выделенный текст переводом" />
-                    <TextBox x:Name="ReplaceHotkeyBox" Grid.Column="1" Style="{StaticResource HotkeyBox}" />
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <TextBlock Style="{StaticResource Label}" Text="Тема" />
+                    <ComboBox x:Name="ThemeCombo" Grid.Column="1" SelectionChanged="Appearance_Changed">
+                        <ComboBoxItem Content="Как в системе" />
+                        <ComboBoxItem Content="Светлая" />
+                        <ComboBoxItem Content="Тёмная" />
+                    </ComboBox>
+
+                    <TextBlock Grid.Row="1" Style="{StaticResource Label}" Margin="0,10,16,0"
+                               Text="Размер шрифта в окне перевода" />
+                    <ComboBox x:Name="FontSizeCombo" Grid.Row="1" Grid.Column="1" Margin="0,10,0,0"
+                              SelectionChanged="Appearance_Changed" />
+
+                    <TextBlock Grid.Row="2" Style="{StaticResource Label}" Margin="0,10,16,0"
+                               Text="Где показывать окно перевода" />
+                    <ComboBox x:Name="PlacementCombo" Grid.Row="2" Grid.Column="1" Margin="0,10,0,0"
+                              SelectionChanged="Appearance_Changed">
+                        <ComboBoxItem Content="Над текстом" />
+                        <ComboBoxItem Content="Возле курсора" />
+                    </ComboBox>
+
+                    <TextBlock Grid.Row="3" Grid.ColumnSpan="2" Style="{StaticResource Hint}" Margin="0,8,0,0"
+                               Text="Над текстом окно не закрывает переводимый текст. Если программа не сообщает, где выделен текст, окно появится возле курсора." />
                 </Grid>
-                <TextBlock x:Name="ReplaceHotkeyError" Style="{StaticResource HotkeyError}" />
+            </Border>
 
-                <Grid Margin="0,10,0,0">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Style="{StaticResource Label}" Text="Исправить раскладку выделенного текста" />
-                    <TextBox x:Name="LayoutHotkeyBox" Grid.Column="1" Style="{StaticResource HotkeyBox}" />
-                </Grid>
-                <TextBlock x:Name="LayoutHotkeyError" Style="{StaticResource HotkeyError}" />
+        </StackPanel>
 
-                <TextBlock Style="{StaticResource Hint}" Margin="0,12,0,0"
-                           Text="Щёлкните по полю и нажмите новое сочетание. Delete — отключить, Esc — отмена." />
-            </StackPanel>
-        </Border>
-
-        <!-- Translation -->
-        <TextBlock Style="{StaticResource SectionHeader}" Text="Перевод" />
-        <Border Style="{StaticResource Card}">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="200" />
-                </Grid.ColumnDefinitions>
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
-                </Grid.RowDefinitions>
-
-                <TextBlock Style="{StaticResource Label}" Text="Переводчик" />
-                <ComboBox x:Name="TranslatorCombo" Grid.Column="1" SelectionChanged="Translation_Changed">
-                    <ComboBoxItem Content="Google Translate" />
-                    <ComboBoxItem Content="DeepL" />
-                </ComboBox>
-
-                <TextBlock Grid.Row="1" Style="{StaticResource Label}" Margin="0,10,16,0" Text="Переводить на" />
-                <ComboBox x:Name="MainLanguageCombo" Grid.Row="1" Grid.Column="1" Margin="0,10,0,0"
-                          SelectionChanged="Translation_Changed" />
-
-                <TextBlock Grid.Row="2" Style="{StaticResource Label}" Margin="0,10,16,0"
-                           Text="Если текст уже на этом языке, то на" />
-                <ComboBox x:Name="AlternateLanguageCombo" Grid.Row="2" Grid.Column="1" Margin="0,10,0,0"
-                          SelectionChanged="Translation_Changed" />
-
-                <TextBlock Grid.Row="3" Style="{StaticResource Label}" Margin="0,10,16,0"
-                           Text="Ключ DeepL API (необязательно)" />
-                <PasswordBox x:Name="DeepLKeyBox" Grid.Row="3" Grid.Column="1" Margin="0,10,0,0"
-                             PasswordChanged="DeepLKey_Changed" />
-
-                <TextBlock Grid.Row="4" Grid.ColumnSpan="2" Style="{StaticResource Hint}" Margin="0,8,0,0"
-                           Text="Без ключа DeepL работает через бесплатный веб-доступ с ограничением частоты запросов." />
-            </Grid>
-        </Border>
-
-        <!-- Appearance -->
-        <TextBlock Style="{StaticResource SectionHeader}" Text="Оформление" />
-        <Border Style="{StaticResource Card}">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="200" />
-                </Grid.ColumnDefinitions>
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
-                </Grid.RowDefinitions>
-
-                <TextBlock Style="{StaticResource Label}" Text="Тема" />
-                <ComboBox x:Name="ThemeCombo" Grid.Column="1" SelectionChanged="Appearance_Changed">
-                    <ComboBoxItem Content="Как в системе" />
-                    <ComboBoxItem Content="Светлая" />
-                    <ComboBoxItem Content="Тёмная" />
-                </ComboBox>
-
-                <TextBlock Grid.Row="1" Style="{StaticResource Label}" Margin="0,10,16,0"
-                           Text="Размер шрифта в окне перевода" />
-                <ComboBox x:Name="FontSizeCombo" Grid.Row="1" Grid.Column="1" Margin="0,10,0,0"
-                          SelectionChanged="Appearance_Changed" />
-
-                <TextBlock Grid.Row="2" Style="{StaticResource Label}" Margin="0,10,16,0"
-                           Text="Где показывать окно перевода" />
-                <ComboBox x:Name="PlacementCombo" Grid.Row="2" Grid.Column="1" Margin="0,10,0,0"
-                          SelectionChanged="Appearance_Changed">
-                    <ComboBoxItem Content="Над текстом" />
-                    <ComboBoxItem Content="Возле курсора" />
-                </ComboBox>
-
-                <TextBlock Grid.Row="3" Grid.ColumnSpan="2" Style="{StaticResource Hint}" Margin="0,8,0,0"
-                           Text="Над текстом окно не закрывает переводимый текст. Если программа не сообщает, где выделен текст, окно появится возле курсора." />
-            </Grid>
-        </Border>
-
-        <Button Content="Закрыть" HorizontalAlignment="Right" Padding="20,6" Margin="0,20,0,0"
-                IsCancel="True" Click="Close_Click" />
-    </StackPanel>
+        <DockPanel Grid.Row="1" Grid.ColumnSpan="3" Margin="0,20,0,0">
+            <Button Content="Выйти из программы" DockPanel.Dock="Left" Padding="16,6" Click="Exit_Click" />
+            <Button Content="Закрыть" HorizontalAlignment="Right" Padding="20,6"
+                    IsCancel="True" Click="Close_Click" />
+        </DockPanel>
+    </Grid>
 </Window>

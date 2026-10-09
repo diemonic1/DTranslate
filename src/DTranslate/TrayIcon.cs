@@ -20,6 +20,7 @@ internal sealed unsafe class TrayIcon : IDisposable
     private readonly int _taskbarCreated;
     private nint _icon;
     private bool _added;
+    private bool _wanted;
 
     public TrayIcon(HostWindow host)
     {
@@ -38,7 +39,21 @@ internal sealed unsafe class TrayIcon : IDisposable
         }
 
         _icon = LoadIcon();
-        Add();
+    }
+
+    /// <summary>Whether the icon is meant to be in the notification area.</summary>
+    public bool IsVisible => _wanted;
+
+    public void Show()
+    {
+        _wanted = true;
+        if (!_added) Add();
+    }
+
+    public void Hide()
+    {
+        _wanted = false;
+        Remove();
     }
 
     public event Action? SettingsRequested;
@@ -47,6 +62,8 @@ internal sealed unsafe class TrayIcon : IDisposable
     /// <summary>Shows a short notification next to the icon.</summary>
     public void Notify(string title, string message, bool warning = true)
     {
+        // Windows shows balloons only for an icon that is there.
+        if (!_added) return;
         var data = NewData();
         data.uFlags = Win32.NIF_INFO;
         data.dwInfoFlags = warning ? Win32.NIIF_WARNING : Win32.NIIF_INFO;
@@ -79,8 +96,9 @@ internal sealed unsafe class TrayIcon : IDisposable
     {
         if (msg == _taskbarCreated)
         {
-            // Explorer restarted: the icon is gone and must be added again.
-            Add();
+            // Explorer restarted: the icon is gone and must be added again, if it is wanted.
+            _added = false;
+            if (_wanted) Add();
             return false;
         }
         if (msg != CallbackMessage) return false;
@@ -160,14 +178,17 @@ internal sealed unsafe class TrayIcon : IDisposable
         }
     }
 
+    private void Remove()
+    {
+        if (!_added) return;
+        var data = NewData();
+        Win32.Shell_NotifyIcon(Win32.NIM_DELETE, ref data);
+        _added = false;
+    }
+
     public void Dispose()
     {
-        if (_added)
-        {
-            var data = NewData();
-            Win32.Shell_NotifyIcon(Win32.NIM_DELETE, ref data);
-            _added = false;
-        }
+        Remove();
         if (_icon != 0)
         {
             Win32.DestroyIcon(_icon);
