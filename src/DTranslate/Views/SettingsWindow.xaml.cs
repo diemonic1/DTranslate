@@ -21,9 +21,14 @@ public partial class SettingsWindow : Window
     // True until the saved settings are shown: the controls report changes while the XAML loads.
     private bool _loading = true;
 
-    internal SettingsWindow(SettingsStore settings, HotkeyService hotkeys, Action exitApp)
+    private readonly ServiceEntry[] _services = ServiceEntry.CreateAll();
+    private readonly TranslationService _translations;
+    private int _probeRound;
+
+    internal SettingsWindow(SettingsStore settings, HotkeyService hotkeys, TranslationService translations, Action exitApp)
     {
         _settings = settings;
+        _translations = translations;
         _hotkeys = hotkeys;
         _exitApp = exitApp;
         InitializeComponent();
@@ -41,6 +46,7 @@ public partial class SettingsWindow : Window
             box.PreviewKeyDown += HotkeyBox_PreviewKeyDown;
         }
 
+        TranslatorCombo.ItemsSource = _services;
         MainLanguageCombo.ItemsSource = Languages.Selectable;
         AlternateLanguageCombo.ItemsSource = Languages.Selectable;
         FontSizeCombo.ItemsSource = FontSizes;
@@ -52,7 +58,11 @@ public partial class SettingsWindow : Window
             WindowBackdrop.OnThemeChanged(this, ApplyBackground);
         };
         // Nothing is focused at first, so no hotkey box starts recording by itself.
-        Loaded += (_, _) => Keyboard.ClearFocus();
+        Loaded += (_, _) =>
+        {
+            Keyboard.ClearFocus();
+            _ = ProbeServicesAsync();
+        };
         // Never leave the shortcuts suspended once the user is no longer recording one.
         Deactivated += (_, _) => Keyboard.ClearFocus();
         Closed += (_, _) =>
@@ -80,6 +90,7 @@ public partial class SettingsWindow : Window
         FontSizeCombo.SelectedItem = FontSizes.OrderBy(f => Math.Abs(f - s.PopupFontSize)).First();
         PlacementCombo.SelectedIndex = (int)s.PopupPlacement;
         HideTrayCheck.IsChecked = s.HideTrayIcon;
+        ColoredIconsCheck.IsChecked = s.ColoredServiceIcons;
         OpacitySlider.Value = Math.Clamp(s.BackgroundOpacity, 1, 100);
         OpacityText.Text = $"{(int)OpacitySlider.Value} %";
         _loading = false;
@@ -272,6 +283,30 @@ public partial class SettingsWindow : Window
         OpacityText.Text = $"{percent} %";
         if (_loading || percent == _settings.Current.BackgroundOpacity) return;
         _settings.Update(s => s.BackgroundOpacity = percent);
+    }
+
+    private void ColoredIcons_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        _settings.Update(s => s.ColoredServiceIcons = ColoredIconsCheck.IsChecked == true);
+    }
+
+    // ---- Response times ---------------------------------------------------------------------
+
+    private void Probe_Click(object sender, RoutedEventArgs e) => _ = ProbeServicesAsync();
+
+    /// <summary>Measures every translator again; results of an earlier round that arrive late are dropped.</summary>
+    private async Task ProbeServicesAsync()
+    {
+        var round = ++_probeRound;
+        ProbeButton.IsEnabled = false;
+        foreach (var service in _services) service.Probe = ProbeResult.Waiting;
+        await Task.WhenAll(_services.Select(async service =>
+        {
+            var result = await ServiceProbe.ProbeAsync(_translations.Get(service.Kind));
+            if (round == _probeRound) service.Probe = result;
+        }));
+        if (round == _probeRound) ProbeButton.IsEnabled = true;
     }
 
     private void HideTray_Changed(object sender, RoutedEventArgs e)

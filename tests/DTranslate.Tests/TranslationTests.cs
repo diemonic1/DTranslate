@@ -106,3 +106,18 @@ public class LanguagesTests
     [InlineData(null, "Неизвестный")]
     public void NamesLanguagesInRussian(string? code, string expected) => Assert.Equal(expected, Languages.Name(code));
 }
+
+public class ServiceProbeTests
+{
+    [Theory]
+    [InlineData("Hi", true)]
+    [InlineData("hello", true)]
+    [InlineData("Hello!", true)]
+    [InlineData(" Hey there. ", true)]
+    [InlineData("Greetings", true)]
+    [InlineData("privet", false)]
+    [InlineData("привет", false)]
+    [InlineData("Goodbye", false)]
+    public void Recognizes_correct_translations_of_privet(string translation, bool expected) =>
+        Assert.Equal(expected, ServiceProbe.IsExpected(translation));
+}

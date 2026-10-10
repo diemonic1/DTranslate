@@ -1,8 +1,9 @@
 using System.Diagnostics;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Interop;
-using System.Windows.Media.Imaging;
 using DTranslate.Native;
 using DTranslate.Settings;
 using DTranslate.Translation;
@@ -41,15 +42,10 @@ public partial class TranslationPopup : Window
     private bool _warming;
     private bool _pinned;
 
-    private static readonly BitmapImage GoogleIcon = LoadIcon("google.png");
-    private static readonly BitmapImage DeepLIcon = LoadIcon("deepl.png");
-
-    private static BitmapImage LoadIcon(string name)
-    {
-        var image = new BitmapImage(new Uri($"pack://application:,,,/DTranslate;component/Assets/{name}"));
-        image.Freeze();
-        return image;
-    }
+    // The translator menu, created on first use. Response times are measured only when it opens.
+    private readonly ServiceEntry[] _services = ServiceEntry.CreateAll();
+    private ContextMenu? _serviceMenu;
+    private int _probeRound;
 
     internal TranslationPopup(TranslationService translations, SettingsStore settings,
         Func<nint, string, Task> replace, Func<string, bool> copy)
@@ -176,7 +172,8 @@ public partial class TranslationPopup : Window
     /// </summary>
     private bool OnMouseDownAnywhere(Win32.POINT point)
     {
-        if (!IsVisible) return false;
+        // The open translator menu lies outside the popup; it closes itself on a click elsewhere.
+        if (!IsVisible || _serviceMenu?.IsOpen == true) return false;
         if (Win32.GetWindowRect(_hwnd, out var rect) &&
             point.X >= rect.Left && point.X < rect.Right && point.Y >= rect.Top && point.Y < rect.Bottom)
             return false;
@@ -270,6 +267,7 @@ public partial class TranslationPopup : Window
         OutsideInputWatcher.Stop();
         SetPinned(false);
         ResultBox.ClearSelection();
+        if (_serviceMenu is not null) _serviceMenu.IsOpen = false;
         Hide();
         Win32.SetWindowPos(_hwnd, 0, -32000, -32000, 0, 0, Win32.SWP_NOSIZE | Win32.SWP_NOZORDER | Win32.SWP_NOACTIVATE);
     }
@@ -298,10 +296,51 @@ public partial class TranslationPopup : Window
         await _replace(target, text);
     }
 
+    /// <summary>Opens the translator menu and measures the services' response times.</summary>
     private void Translator_Click(object sender, RoutedEventArgs e)
     {
         if (_sourceText.Length == 0) return;
-        _translator = _translator == TranslatorKind.Google ? TranslatorKind.DeepL : TranslatorKind.Google;
+        var menu = _serviceMenu ??= CreateServiceMenu();
+        // The current one in bold: with an icon the Fluent menu shows no check mark.
+        foreach (MenuItem item in menu.Items)
+            item.FontWeight = ((ServiceEntry)item.Header).Kind == _translator ? FontWeights.SemiBold : FontWeights.Normal;
+        menu.IsOpen = true;
+        _ = ProbeServicesAsync();
+    }
+
+    private ContextMenu CreateServiceMenu()
+    {
+        var menu = new ContextMenu { PlacementTarget = TranslatorButton, Placement = PlacementMode.Bottom };
+        foreach (var service in _services)
+        {
+            var item = new MenuItem
+            {
+                Header = service,
+                HeaderTemplate = (DataTemplate)FindResource("ServiceHeader"),
+                Icon = new ServiceIcon { Kind = service.Kind, Width = 16, Height = 16 },
+            };
+            item.Click += (_, _) => SelectTranslator(service.Kind);
+            menu.Items.Add(item);
+        }
+        return menu;
+    }
+
+    /// <summary>Every opening measures again; late results of an earlier opening are dropped.</summary>
+    private async Task ProbeServicesAsync()
+    {
+        var round = ++_probeRound;
+        foreach (var service in _services) service.Probe = ProbeResult.Waiting;
+        await Task.WhenAll(_services.Select(async service =>
+        {
+            var result = await ServiceProbe.ProbeAsync(_translations.Get(service.Kind));
+            if (round == _probeRound) service.Probe = result;
+        }));
+    }
+
+    private void SelectTranslator(TranslatorKind kind)
+    {
+        if (kind == _translator) return;
+        _translator = kind;
         _ = RetranslateAsync();
     }
 
@@ -314,14 +353,11 @@ public partial class TranslationPopup : Window
         PinButton.ToolTip = pinned ? "Открепить (окно снова будет закрываться при щелчке снаружи)" : "Закрепить поверх всех окон";
     }
 
-    /// <summary>The current translator's logo, with a tooltip naming it and the one a click switches to.</summary>
+    /// <summary>The current translator's logo, with a tooltip naming it.</summary>
     private void ShowTranslator()
     {
-        var deepL = _translator == TranslatorKind.DeepL;
-        TranslatorIcon.ImageSource = deepL ? DeepLIcon : GoogleIcon;
-        TranslatorButton.ToolTip = deepL
-            ? "Переводчик: DeepL. Нажмите, чтобы перевести через Google"
-            : "Переводчик: Google. Нажмите, чтобы перевести через DeepL";
+        TranslatorIcon.Kind = _translator;
+        TranslatorButton.ToolTip = $"Переводчик: {(_translator == TranslatorKind.DeepL ? "DeepL" : "Google")}. Нажмите, чтобы выбрать другой";
     }
 
     private void Header_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)

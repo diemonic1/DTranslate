@@ -50,6 +50,9 @@ public sealed class AppSettings
     /// <summary>Opacity of the windows' background, 1–100 %. Text and controls always stay opaque.</summary>
     public int BackgroundOpacity { get; set; } = 100;
 
+    /// <summary>Translator logos in colour instead of single-colour.</summary>
+    public bool ColoredServiceIcons { get; set; }
+
     /// <summary>Run with no tray icon at all; settings open by starting the exe again.</summary>
     public bool HideTrayIcon { get; set; }
 

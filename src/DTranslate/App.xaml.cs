@@ -52,6 +52,7 @@ public partial class App : Application
             args.Handled = true;
         };
         ApplyTheme(_settings.Current.Theme);
+        ServiceIcon.Colored = _settings.Current.ColoredServiceIcons;
 
         _host = new HostWindow();
         _tray = new TrayIcon(_host);
@@ -113,6 +114,7 @@ public partial class App : Application
     {
         ApplyHotkeys();
         ApplyTheme(settings.Theme);
+        ServiceIcon.Colored = settings.ColoredServiceIcons;
         if (settings.HideTrayIcon) _tray.Hide();
         else _tray.Show();
     }
@@ -135,7 +137,7 @@ public partial class App : Application
     {
         if (_settingsWindow is null)
         {
-            _settingsWindow = new SettingsWindow(_settings, _hotkeys, () => Shutdown());
+            _settingsWindow = new SettingsWindow(_settings, _hotkeys, _translations, () => Shutdown());
             _settingsWindow.Closed += (_, _) => _settingsWindow = null;
             _settingsWindow.Show();
         }

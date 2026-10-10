@@ -39,6 +39,8 @@
     <EmbeddedResource Include="Assets\app.ico" LogicalName="app.ico" />
     <Resource Include="Assets\google.png" />
     <Resource Include="Assets\deepl.png" />
+    <Resource Include="Assets\google_color.png" />
+    <Resource Include="Assets\deepl_color.png" />
   </ItemGroup>
 
   <ItemGroup>

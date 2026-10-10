@@ -35,6 +35,14 @@
             <Setter Property="ToolTipService.BetweenShowDelay" Value="0" />
             <Setter Property="ToolTipService.ShowOnDisabled" Value="True" />
         </Style>
+        <!-- A translator in the menu: its name and, small and grey, the measured response time. -->
+        <DataTemplate x:Key="ServiceHeader">
+            <StackPanel Margin="0,2">
+                <TextBlock Text="{Binding Name}" />
+                <TextBlock Text="{Binding Status}" FontSize="11"
+                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+            </StackPanel>
+        </DataTemplate>
         <Style x:Key="Glyph" TargetType="TextBlock">
             <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets" />
             <Setter Property="FontSize" Value="16" />
@@ -68,13 +76,8 @@
                     </Button>
                     <Button x:Name="TranslatorButton" Style="{StaticResource IconButton}" Click="Translator_Click"
                             AutomationProperties.Name="Переключить переводчик">
-                        <!-- The service logo as a single-colour mask, painted in the button's text colour. -->
-                        <Rectangle Width="17" Height="17" RenderOptions.BitmapScalingMode="HighQuality"
-                                   Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}">
-                            <Rectangle.OpacityMask>
-                                <ImageBrush x:Name="TranslatorIcon" Stretch="Uniform" />
-                            </Rectangle.OpacityMask>
-                        </Rectangle>
+                        <!-- The current service's logo; a click opens the menu of services. -->
+                        <views:ServiceIcon x:Name="TranslatorIcon" Width="17" Height="17" />
                     </Button>
                     <Button x:Name="PinButton" Style="{StaticResource IconButton}" Click="Pin_Click"
                             AutomationProperties.Name="Закрепить" ToolTip="Закрепить поверх всех окон">
