@@ -6,6 +6,9 @@ namespace DTranslate.Input;
 /// <summary>Synthesizes Ctrl+C / Ctrl+V for the window the user is working in.</summary>
 internal static class KeyboardInjector
 {
+    /// <summary>Tags our own key presses, so the popup's Ctrl+C hook can tell them from the user's.</summary>
+    public const nint Marker = 0x4454524E; // "DTRN"
+
     /// <summary>
     /// Waits until the keys of the triggering shortcut are physically released.
     /// </summary>
@@ -58,7 +61,7 @@ internal static class KeyboardInjector
         type = Win32.INPUT_KEYBOARD,
         U = new Win32.InputUnion
         {
-            ki = new Win32.KEYBDINPUT { wVk = vk, dwFlags = up ? Win32.KEYEVENTF_KEYUP : 0 },
+            ki = new Win32.KEYBDINPUT { wVk = vk, dwFlags = up ? Win32.KEYEVENTF_KEYUP : 0, dwExtraInfo = Marker },
         },
     };
 }

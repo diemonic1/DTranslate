@@ -47,6 +47,9 @@ public sealed class AppSettings
 
     public PopupPlacement PopupPlacement { get; set; } = PopupPlacement.AboveText;
 
+    /// <summary>Opacity of the windows' background, 1–100 %. Text and controls always stay opaque.</summary>
+    public int BackgroundOpacity { get; set; } = 100;
+
     /// <summary>Run with no tray icon at all; settings open by starting the exe again.</summary>
     public bool HideTrayIcon { get; set; }
 

@@ -1,7 +1,9 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 using DTranslate.Input;
+using DTranslate.Native;
 using DTranslate.Settings;
 using DTranslate.Translation;
 
@@ -16,7 +18,8 @@ public partial class SettingsWindow : Window
     private readonly HotkeyService _hotkeys;
     private readonly Action _exitApp;
     private readonly Dictionary<TextBox, (HotkeyAction Action, TextBlock Error)> _hotkeyBoxes;
-    private bool _loading;
+    // True until the saved settings are shown: the controls report changes while the XAML loads.
+    private bool _loading = true;
 
     internal SettingsWindow(SettingsStore settings, HotkeyService hotkeys, Action exitApp)
     {
@@ -43,6 +46,11 @@ public partial class SettingsWindow : Window
         FontSizeCombo.ItemsSource = FontSizes;
 
         Load();
+        SourceInitialized += (_, _) =>
+        {
+            ApplyBackground();
+            WindowBackdrop.OnThemeChanged(this, ApplyBackground);
+        };
         // Nothing is focused at first, so no hotkey box starts recording by itself.
         Loaded += (_, _) => Keyboard.ClearFocus();
         // Never leave the shortcuts suspended once the user is no longer recording one.
@@ -72,13 +80,43 @@ public partial class SettingsWindow : Window
         FontSizeCombo.SelectedItem = FontSizes.OrderBy(f => Math.Abs(f - s.PopupFontSize)).First();
         PlacementCombo.SelectedIndex = (int)s.PopupPlacement;
         HideTrayCheck.IsChecked = s.HideTrayIcon;
+        OpacitySlider.Value = Math.Clamp(s.BackgroundOpacity, 1, 100);
+        OpacityText.Text = $"{(int)OpacitySlider.Value} %";
         _loading = false;
 
         RefreshHotkeyErrors();
     }
 
-    // Registration results are known only after the app re-applies the shortcuts.
-    private void OnSettingsChanged(AppSettings _) => Dispatcher.BeginInvoke(RefreshHotkeyErrors);
+    private void OnSettingsChanged(AppSettings _)
+    {
+        // Registration results are known only after the app re-applies the shortcuts,
+        // and a theme change puts the Fluent backdrop back.
+        Dispatcher.BeginInvoke(RefreshHotkeyErrors);
+        Dispatcher.BeginInvoke(ApplyBackground);
+    }
+
+    private bool _seeThrough;
+
+    /// <summary>Below 100 % a see-through solid background; at 100 % the theme's own Mica, as before.</summary>
+    private void ApplyBackground()
+    {
+        var opacity = Math.Clamp(_settings.Current.BackgroundOpacity, 1, 100) / 100.0;
+        if (opacity < 1)
+        {
+            Background = Brushes.Transparent;
+            BackgroundLayer.Opacity = opacity;
+            BackgroundLayer.Visibility = Visibility.Visible;
+            WindowBackdrop.Apply(this, seeThrough: true);
+            _seeThrough = true;
+        }
+        else if (_seeThrough)
+        {
+            ClearValue(BackgroundProperty);
+            BackgroundLayer.Visibility = Visibility.Collapsed;
+            WindowBackdrop.Apply(this, seeThrough: false);
+            _seeThrough = false;
+        }
+    }
 
     private static string Display(string gesture) =>
         HotkeyGesture.Parse(gesture) is { IsEmpty: false } parsed ? parsed.ToString() : "Нет";
@@ -225,6 +263,15 @@ public partial class SettingsWindow : Window
             if (FontSizeCombo.SelectedItem is double size) s.PopupFontSize = size;
             s.PopupPlacement = (PopupPlacement)Math.Max(0, PlacementCombo.SelectedIndex);
         });
+    }
+
+    private void Opacity_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (OpacityText is null) return; // while the XAML is still loading
+        var percent = (int)Math.Round(OpacitySlider.Value);
+        OpacityText.Text = $"{percent} %";
+        if (_loading || percent == _settings.Current.BackgroundOpacity) return;
+        _settings.Update(s => s.BackgroundOpacity = percent);
     }
 
     private void HideTray_Changed(object sender, RoutedEventArgs e)

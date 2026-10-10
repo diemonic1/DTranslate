@@ -66,14 +66,21 @@ public partial class TranslationPopup : Window
             var round = Win32.DWMWCP_ROUND;
             Win32.DwmSetWindowAttribute(_hwnd, Win32.DWMWA_WINDOW_CORNER_PREFERENCE, ref round, sizeof(int));
             Win32.AddExStyle(_hwnd, Win32.WS_EX_NOACTIVATE | Win32.WS_EX_TOOLWINDOW);
+            WindowBackdrop.Apply(this, seeThrough: true);
+            WindowBackdrop.OnThemeChanged(this, () => WindowBackdrop.Apply(this, seeThrough: true));
         };
         SizeChanged += (_, _) =>
         {
             // The translation changes the height; keep the popup clear of the text and on screen.
             if (IsVisible && !_warming && !_userMoved) Reposition();
         };
-        ApplyFontSize();
-        _settings.Changed += _ => ApplyFontSize();
+        ApplyAppearance();
+        _settings.Changed += _ =>
+        {
+            ApplyAppearance();
+            // A theme change puts the Fluent backdrop back; this runs after it.
+            Dispatcher.BeginInvoke(() => WindowBackdrop.Apply(this, seeThrough: true));
+        };
     }
 
     /// <summary>
@@ -159,18 +166,35 @@ public partial class TranslationPopup : Window
             Win32.GetCursorPos(out _cursorAnchor);
             Reposition();
         }
-        OutsideInputWatcher.Start(OnMouseDownAnywhere, OnEscape);
+        OutsideInputWatcher.Start(OnMouseDownAnywhere, OnEscape, OnCopy);
         Log.Info($"Popup shown in {watch.ElapsedMilliseconds} ms");
     }
 
-    /// <summary>A click outside the popup closes it, unless it is pinned.</summary>
+    /// <summary>
+    /// A click outside the popup closes it, unless it is pinned; a pinned one drops its selection,
+    /// so Ctrl+C belongs to the other program again.
+    /// </summary>
     private bool OnMouseDownAnywhere(Win32.POINT point)
     {
-        if (!IsVisible || _pinned) return false;
+        if (!IsVisible) return false;
         if (Win32.GetWindowRect(_hwnd, out var rect) &&
             point.X >= rect.Left && point.X < rect.Right && point.Y >= rect.Top && point.Y < rect.Bottom)
             return false;
+        ResultBox.ClearSelection();
+        if (_pinned) return false;
         HidePopup();
+        return true;
+    }
+
+    /// <summary>
+    /// Ctrl+C copies the part of the text selected in the popup and leaves it open. Without a
+    /// selection the keys go on to the program below as usual.
+    /// </summary>
+    private bool OnCopy()
+    {
+        if (!IsVisible || !ResultBox.HasSelection) return false;
+        var text = ResultBox.SelectedPart;
+        Dispatcher.BeginInvoke(() => _copy(text));
         return true;
     }
 
@@ -245,11 +269,16 @@ public partial class TranslationPopup : Window
         _pending?.Cancel();
         OutsideInputWatcher.Stop();
         SetPinned(false);
+        ResultBox.ClearSelection();
         Hide();
         Win32.SetWindowPos(_hwnd, 0, -32000, -32000, 0, 0, Win32.SWP_NOSIZE | Win32.SWP_NOZORDER | Win32.SWP_NOACTIVATE);
     }
 
-    private void ApplyFontSize() => ResultBox.FontSize = Math.Clamp(_settings.Current.PopupFontSize, 10, 32);
+    private void ApplyAppearance()
+    {
+        ResultBox.FontSize = Math.Clamp(_settings.Current.PopupFontSize, 10, 32);
+        BackgroundLayer.Opacity = Math.Clamp(_settings.Current.BackgroundOpacity, 1, 100) / 100.0;
+    }
 
     // ---- Buttons ----------------------------------------------------------------------------
 
