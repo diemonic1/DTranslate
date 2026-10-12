@@ -118,6 +118,7 @@
   "settings.opacity": "Keburaman latar jendela",
   "settings.barColor": "Warna bilah pemuatan",
   "settings.coloredIcons": "Ikon layanan berwarna",
+  "settings.showDictionaryButton": "Tampilkan pilihan kamus di jendela terjemahan",
   "settings.exit": "Keluar dari program",
   "settings.close": "Tutup pengaturan",
 
@@ -127,6 +128,8 @@
   "popup.replaceTip": "Ganti teks yang dipilih dengan terjemahan",
   "popup.switchTranslator": "Ganti penerjemah",
   "popup.translatorTip": "Penerjemah: {0}. Klik untuk memilih yang lain",
+  "popup.switchDictionary": "Ganti kamus",
+  "popup.dictionaryTip": "Kamus: {0}. Klik untuk memilih yang lain",
   "popup.settings": "Pengaturan",
   "popup.settingsTip": "Pengaturan DTranslate",
   "popup.pin": "Sematkan",

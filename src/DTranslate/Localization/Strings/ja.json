@@ -118,6 +118,7 @@
   "settings.opacity": "ウィンドウ背景の不透明度",
   "settings.barColor": "読み込みバーの色",
   "settings.coloredIcons": "サービスのアイコンをカラーで表示",
+  "settings.showDictionaryButton": "翻訳ウィンドウに辞書の切り替えを表示",
   "settings.exit": "プログラムを終了",
   "settings.close": "設定を閉じる",
 
@@ -127,6 +128,8 @@
   "popup.replaceTip": "選択したテキストを翻訳で置き換える",
   "popup.switchTranslator": "翻訳エンジンを切り替え",
   "popup.translatorTip": "翻訳エンジン: {0}。クリックして別のものを選択",
+  "popup.switchDictionary": "辞書を切り替え",
+  "popup.dictionaryTip": "辞書: {0}。クリックして別のものを選択",
   "popup.settings": "設定",
   "popup.settingsTip": "DTranslate の設定",
   "popup.pin": "固定",

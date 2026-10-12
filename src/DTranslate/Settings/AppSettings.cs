@@ -75,6 +75,9 @@ public sealed class AppSettings
     /// <summary>Translator logos in colour instead of single-colour.</summary>
     public bool ColoredServiceIcons { get; set; } = true;
 
+    /// <summary>Next to the translator's button in the popup, a button to switch the dictionary.</summary>
+    public bool ShowDictionaryButton { get; set; }
+
     /// <summary>Run with no tray icon at all; settings open by starting the exe again.</summary>
     public bool HideTrayIcon { get; set; }
 

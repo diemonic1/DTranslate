@@ -118,6 +118,7 @@
   "settings.opacity": "Deckkraft des Fensterhintergrunds",
   "settings.barColor": "Farbe des Ladebalkens",
   "settings.coloredIcons": "Farbige Dienstsymbole",
+  "settings.showDictionaryButton": "Wörterbuchauswahl im Übersetzungsfenster anzeigen",
   "settings.exit": "Programm beenden",
   "settings.close": "Einstellungen schließen",
 
@@ -127,6 +128,8 @@
   "popup.replaceTip": "Markierten Text durch die Übersetzung ersetzen",
   "popup.switchTranslator": "Übersetzer wechseln",
   "popup.translatorTip": "Übersetzer: {0}. Klicken, um einen anderen zu wählen",
+  "popup.switchDictionary": "Wörterbuch wechseln",
+  "popup.dictionaryTip": "Wörterbuch: {0}. Klicken, um ein anderes zu wählen",
   "popup.settings": "Einstellungen",
   "popup.settingsTip": "DTranslate-Einstellungen",
   "popup.pin": "Anheften",

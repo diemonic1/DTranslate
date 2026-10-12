@@ -118,6 +118,7 @@
   "settings.opacity": "窗口背景不透明度",
   "settings.barColor": "加载条颜色",
   "settings.coloredIcons": "彩色服务图标",
+  "settings.showDictionaryButton": "在翻译窗口中显示词典切换按钮",
   "settings.exit": "退出程序",
   "settings.close": "关闭设置",
 
@@ -127,6 +128,8 @@
   "popup.replaceTip": "用译文替换选中的文本",
   "popup.switchTranslator": "切换翻译器",
   "popup.translatorTip": "翻译器：{0}。点击选择其他翻译器",
+  "popup.switchDictionary": "切换词典",
+  "popup.dictionaryTip": "词典：{0}。点击选择其他词典",
   "popup.settings": "设置",
   "popup.settingsTip": "DTranslate 设置",
   "popup.pin": "固定",

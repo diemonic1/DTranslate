@@ -104,6 +104,7 @@ public partial class SettingsWindow : Window
         ShowLanguageLists();
         DeepLKeyBox.Password = s.DeepLApiKey;
         ShowDictionaryCheck.IsChecked = s.ShowDictionary;
+        DictionaryOptions.Opacity = s.ShowDictionary ? 1 : 0.4;
         DictionaryCombo.SelectedItem = _dictionaryServices.FirstOrDefault(d => d.Kind == s.Dictionary) ?? _dictionaryServices[0];
 
         ThemeCombo.SelectedIndex = (int)s.Theme;
@@ -113,6 +114,7 @@ public partial class SettingsWindow : Window
         HideTrayCheck.IsChecked = s.HideTrayIcon;
         CopyOnReplaceCheck.IsChecked = s.CopyOnReplace;
         ColoredIconsCheck.IsChecked = s.ColoredServiceIcons;
+        DictionaryButtonCheck.IsChecked = s.ShowDictionaryButton;
         ShowBarColor(s.LoadingBarColor);
         OpacitySlider.Value = AppSettings.ClampOpacity(s.BackgroundOpacity);
         OpacityText.Text = $"{(int)OpacitySlider.Value} %";
@@ -178,8 +180,10 @@ public partial class SettingsWindow : Window
         _settings.Update(s => s.CopyOnReplace = CopyOnReplaceCheck.IsChecked == true);
     }
 
-    private void OnSettingsChanged(AppSettings _)
+    private void OnSettingsChanged(AppSettings settings)
     {
+        // The translator and the dictionary can also be switched in the popup.
+        Dispatcher.BeginInvoke(() => ShowServices(settings));
         // Registration results are known only after the app re-applies the shortcuts,
         // and a theme change puts the Fluent backdrop back.
         Dispatcher.BeginInvoke(RefreshHotkeyErrors);
@@ -199,6 +203,15 @@ public partial class SettingsWindow : Window
         // The title bar in the window's background colour, but always opaque.
         if (BackgroundLayer.Background is SolidColorBrush background && TryFindResource("TextFillColorPrimaryBrush") is SolidColorBrush text)
             WindowBackdrop.SetTitleBarColors(this, background.Color, text.Color);
+    }
+
+    private void ShowServices(AppSettings s)
+    {
+        var wasLoading = _loading;
+        _loading = true;
+        TranslatorCombo.SelectedIndex = s.Translator == TranslatorKind.DeepL ? 1 : 0;
+        DictionaryCombo.SelectedItem = _dictionaryServices.FirstOrDefault(d => d.Kind == s.Dictionary) ?? _dictionaryServices[0];
+        _loading = wasLoading;
     }
 
     private static string Display(string gesture) =>
@@ -334,6 +347,8 @@ public partial class SettingsWindow : Window
     private void Dictionary_Changed(object sender, RoutedEventArgs e)
     {
         if (_loading) return;
+        // Off: the choice below stays changeable, only faded, so it is clear it does nothing now.
+        DictionaryOptions.Opacity = ShowDictionaryCheck.IsChecked == true ? 1 : 0.4;
         _settings.Update(s =>
         {
             s.ShowDictionary = ShowDictionaryCheck.IsChecked == true;
@@ -470,6 +485,12 @@ public partial class SettingsWindow : Window
     {
         if (_loading) return;
         _settings.Update(s => s.ColoredServiceIcons = ColoredIconsCheck.IsChecked == true);
+    }
+
+    private void DictionaryButton_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        _settings.Update(s => s.ShowDictionaryButton = DictionaryButtonCheck.IsChecked == true);
     }
 
     // ---- Response times ---------------------------------------------------------------------

@@ -118,6 +118,7 @@
   "settings.opacity": "Window background opacity",
   "settings.barColor": "Loading bar color",
   "settings.coloredIcons": "Colored service icons",
+  "settings.showDictionaryButton": "Show the dictionary switch in the translation window",
   "settings.exit": "Exit the program",
   "settings.close": "Close settings",
 
@@ -127,6 +128,8 @@
   "popup.replaceTip": "Replace the selected text with the translation",
   "popup.switchTranslator": "Switch translator",
   "popup.translatorTip": "Translator: {0}. Click to choose another one",
+  "popup.switchDictionary": "Switch dictionary",
+  "popup.dictionaryTip": "Dictionary: {0}. Click to choose another one",
   "popup.settings": "Settings",
   "popup.settingsTip": "DTranslate settings",
   "popup.pin": "Pin",

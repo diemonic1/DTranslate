@@ -36,7 +36,7 @@
             <Setter Property="ToolTipService.BetweenShowDelay" Value="0" />
             <Setter Property="ToolTipService.ShowOnDisabled" Value="True" />
         </Style>
-        <!-- A translator in the menu: its name and, small and grey, the measured response time. -->
+        <!-- A service in a menu: its name and, small and grey, the measured response time. -->
         <DataTemplate x:Key="ServiceHeader">
             <StackPanel Margin="0,2">
                 <TextBlock Text="{Binding Name}" />
@@ -90,6 +90,11 @@
                             AutomationProperties.Name="{loc:T popup.switchTranslator}">
                         <!-- The current service's logo; a click opens the menu of services. -->
                         <views:ServiceIcon x:Name="TranslatorIcon" Width="11" Height="11" />
+                    </Button>
+                    <!-- The dictionary's logo, right next to the translator's: shown when the setting asks for it. -->
+                    <Button x:Name="DictionaryButton" Style="{StaticResource IconButton}" Click="Dictionary_Click"
+                            AutomationProperties.Name="{loc:T popup.switchDictionary}" Visibility="Collapsed">
+                        <views:ServiceIcon x:Name="DictionaryIcon" Width="11" Height="11" />
                     </Button>
                     <Rectangle Style="{StaticResource ToolbarSeparator}" />
                     <Button x:Name="SettingsButton" Style="{StaticResource IconButton}" Click="Settings_Click"

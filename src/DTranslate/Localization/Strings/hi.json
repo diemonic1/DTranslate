@@ -118,6 +118,7 @@
   "settings.opacity": "विंडो पृष्ठभूमि की अपारदर्शिता",
   "settings.barColor": "लोडिंग पट्टी का रंग",
   "settings.coloredIcons": "रंगीन सेवा आइकन",
+  "settings.showDictionaryButton": "अनुवाद विंडो में शब्दकोश बदलने का बटन दिखाएँ",
   "settings.exit": "प्रोग्राम से बाहर निकलें",
   "settings.close": "सेटिंग्स बंद करें",
 
@@ -127,6 +128,8 @@
   "popup.replaceTip": "चुने हुए टेक्स्ट को अनुवाद से बदलें",
   "popup.switchTranslator": "अनुवादक बदलें",
   "popup.translatorTip": "अनुवादक: {0}। दूसरा चुनने के लिए क्लिक करें",
+  "popup.switchDictionary": "शब्दकोश बदलें",
+  "popup.dictionaryTip": "शब्दकोश: {0}। दूसरा चुनने के लिए क्लिक करें",
   "popup.settings": "सेटिंग्स",
   "popup.settingsTip": "DTranslate सेटिंग्स",
   "popup.pin": "पिन करें",

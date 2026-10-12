@@ -36,6 +36,8 @@ public partial class TranslationPopup : Window
     private string _sourceText = "";
     private string? _translation;
     private TranslatorKind _translator;
+    private DictionaryKind _dictionary;
+    private TranslationOutcome? _outcome;
     private CancellationTokenSource? _pending;
     private CancellationTokenSource? _dictionaryLookup;
     private bool _userMoved;
@@ -51,6 +53,11 @@ public partial class TranslationPopup : Window
     private readonly ServiceEntry<TranslatorKind>[] _services = ServiceEntries.Translators();
     private ContextMenu? _serviceMenu;
     private int _probeRound;
+
+    // The same for the dictionaries, when the setting puts their button in the header.
+    private readonly ServiceEntry<DictionaryKind>[] _dictionaryServices = ServiceEntries.Dictionaries();
+    private ContextMenu? _dictionaryMenu;
+    private int _dictionaryProbeRound;
 
     // Over a fullscreen game the popup is put back on top now and then (see KeepAboveFullScreen).
     private readonly System.Windows.Threading.DispatcherTimer _keepOnTop = new() { Interval = TimeSpan.FromMilliseconds(250) };
@@ -85,13 +92,16 @@ public partial class TranslationPopup : Window
         Loc.Changed += () =>
         {
             foreach (var service in _services) service.Relocalize();
+            foreach (var service in _dictionaryServices) service.Relocalize();
             SetPinned(_pinned);
             ShowTranslator();
+            ShowDictionaryService();
         };
         ApplyAppearance();
         _settings.Changed += _ =>
         {
             ApplyAppearance();
+            ShowDictionaryService();
             // A theme change puts the Fluent backdrop back; this runs after it.
             Dispatcher.BeginInvoke(() => WindowBackdrop.Apply(this, frameOverClient: true));
         };
@@ -122,6 +132,7 @@ public partial class TranslationPopup : Window
         _sourceText = text;
         _sourceWindow = sourceWindow;
         _translator = outcome.TranslatorName == "DeepL" ? TranslatorKind.DeepL : TranslatorKind.Google;
+        _dictionary = _settings.Current.Dictionary;
         Progress.Visibility = Visibility.Collapsed;
         ActionsPanel.Visibility = Visibility.Visible;
         TranslatorButton.Visibility = Visibility.Visible;
@@ -137,6 +148,7 @@ public partial class TranslationPopup : Window
         _sourceText = text;
         _sourceWindow = sourceWindow;
         _translator = translator;
+        _dictionary = _settings.Current.Dictionary;
         Progress.Visibility = Visibility.Collapsed;
         ActionsPanel.Visibility = Visibility.Visible;
         TranslatorButton.Visibility = Visibility.Visible;
@@ -151,8 +163,10 @@ public partial class TranslationPopup : Window
         _pending?.Cancel();
         _sourceText = "";
         _translation = null;
+        _outcome = null;
         DirectionText.Text = "DTranslate";
         TranslatorButton.Visibility = Visibility.Collapsed;
+        DictionaryButton.Visibility = Visibility.Collapsed;
         Progress.Visibility = Visibility.Collapsed;
         ResultBox.Text = message;
         ActionsPanel.Visibility = Visibility.Collapsed;
@@ -227,7 +241,7 @@ public partial class TranslationPopup : Window
     private bool OnMouseDownAnywhere(Win32.POINT point)
     {
         // The open translator menu lies outside the popup; it closes itself on a click elsewhere.
-        if (!IsVisible || _serviceMenu?.IsOpen == true) return false;
+        if (!IsVisible || _serviceMenu?.IsOpen == true || _dictionaryMenu?.IsOpen == true) return false;
         if (Win32.GetWindowRect(_hwnd, out var rect) &&
             point.X >= rect.Left && point.X < rect.Right && point.Y >= rect.Top && point.Y < rect.Bottom)
             return false;
@@ -260,7 +274,9 @@ public partial class TranslationPopup : Window
     private void DisplayOutcome(TranslationOutcome outcome)
     {
         _translation = outcome.Text;
+        _outcome = outcome;
         ShowTranslator();
+        ShowDictionaryService();
         DirectionText.Text = $"{Languages.Name(outcome.Source)} → {Languages.Name(outcome.Target)}" +
                              (outcome.FromCache ? " · " + Loc.T("popup.fromCache") : "");
         ResultBox.Text = outcome.Text;
@@ -272,7 +288,9 @@ public partial class TranslationPopup : Window
     private void DisplayError(string message)
     {
         _translation = null;
+        _outcome = null;
         ShowTranslator();
+        ShowDictionaryService();
         DirectionText.Text = Loc.T("popup.error");
         ResultBox.Text = message;
         SetActionsEnabled(false);
@@ -297,9 +315,9 @@ public partial class TranslationPopup : Window
         try
         {
             var result = await _dictionaries.LookupAsync(_sourceText, outcome.Source, outcome.Target, outcome.Text,
-                settings.MainLanguage, settings.Dictionary, cts.Token);
+                settings.MainLanguage, _dictionary, cts.Token);
             if (cts.IsCancellationRequested || result.IsEmpty) return;
-            ShowDictionary(result, settings.Dictionary);
+            ShowDictionary(result, _dictionary);
         }
         catch (OperationCanceledException) when (cts.IsCancellationRequested)
         {
@@ -491,6 +509,7 @@ public partial class TranslationPopup : Window
         SetPinned(false);
         ResultBox.ClearSelection();
         if (_serviceMenu is not null) _serviceMenu.IsOpen = false;
+        if (_dictionaryMenu is not null) _dictionaryMenu.IsOpen = false;
         Hide();
         Win32.SetWindowPos(_hwnd, 0, -32000, -32000, 0, 0, Win32.SWP_NOSIZE | Win32.SWP_NOZORDER | Win32.SWP_NOACTIVATE);
     }
@@ -543,10 +562,12 @@ public partial class TranslationPopup : Window
         _ = ProbeServicesAsync();
     }
 
-    private ContextMenu CreateServiceMenu()
+    private ContextMenu CreateServiceMenu() => CreateMenu(TranslatorButton, _services, SelectTranslator);
+
+    private ContextMenu CreateMenu<TKind>(Button button, ServiceEntry<TKind>[] services, Action<TKind> select)
     {
-        var menu = new ContextMenu { PlacementTarget = TranslatorButton, Placement = PlacementMode.Bottom };
-        foreach (var service in _services)
+        var menu = new ContextMenu { PlacementTarget = button, Placement = PlacementMode.Bottom };
+        foreach (var service in services)
         {
             var item = new MenuItem
             {
@@ -554,7 +575,7 @@ public partial class TranslationPopup : Window
                 HeaderTemplate = (DataTemplate)FindResource("ServiceHeader"),
                 Icon = new ServiceIcon { Icon = service.Icon, Width = 16, Height = 16 },
             };
-            item.Click += (_, _) => SelectTranslator(service.Kind);
+            item.Click += (_, _) => select(service.Kind);
             menu.Items.Add(item);
         }
         return menu;
@@ -572,11 +593,45 @@ public partial class TranslationPopup : Window
         }));
     }
 
+    /// <summary>The choice is the setting too: the next translation uses it, and the settings show it.</summary>
     private void SelectTranslator(TranslatorKind kind)
     {
         if (kind == _translator) return;
         _translator = kind;
+        if (_settings.Current.Translator != kind) _settings.Update(s => s.Translator = kind);
         _ = RetranslateAsync();
+    }
+
+    /// <summary>Opens the dictionary menu and measures the dictionaries' response times.</summary>
+    private void Dictionary_Click(object sender, RoutedEventArgs e)
+    {
+        if (_sourceText.Length == 0) return;
+        var menu = _dictionaryMenu ??= CreateMenu(DictionaryButton, _dictionaryServices, SelectDictionary);
+        foreach (MenuItem item in menu.Items)
+            item.FontWeight = ((ServiceEntry<DictionaryKind>)item.Header).Kind == _dictionary ? FontWeights.SemiBold : FontWeights.Normal;
+        menu.IsOpen = true;
+        _ = ProbeDictionariesAsync();
+    }
+
+    private async Task ProbeDictionariesAsync()
+    {
+        var round = ++_dictionaryProbeRound;
+        foreach (var service in _dictionaryServices) service.Probe = ProbeResult.Waiting;
+        await Task.WhenAll(_dictionaryServices.Select(async service =>
+        {
+            var result = await ServiceProbe.ProbeAsync(_dictionaries.Get(service.Kind));
+            if (round == _dictionaryProbeRound) service.Probe = result;
+        }));
+    }
+
+    /// <summary>Like the translator, the choice is saved to the settings as well.</summary>
+    private void SelectDictionary(DictionaryKind kind)
+    {
+        if (kind == _dictionary) return;
+        _dictionary = kind;
+        if (_settings.Current.Dictionary != kind) _settings.Update(s => s.Dictionary = kind);
+        ShowDictionaryService();
+        if (_outcome is not null) _ = LookUpWordAsync(_outcome);
     }
 
     private void Pin_Click(object sender, RoutedEventArgs e) => SetPinned(!_pinned);
@@ -600,6 +655,19 @@ public partial class TranslationPopup : Window
     {
         TranslatorIcon.Icon = ServiceIcon.For(_translator);
         TranslatorButton.ToolTip = Loc.T("popup.translatorTip", _translator == TranslatorKind.DeepL ? "DeepL" : "Google");
+    }
+
+    /// <summary>
+    /// The dictionary's logo, when the settings show both its button and the dictionary itself;
+    /// with a tooltip naming it.
+    /// </summary>
+    private void ShowDictionaryService()
+    {
+        var settings = _settings.Current;
+        DictionaryButton.Visibility = settings.ShowDictionaryButton && settings.ShowDictionary && _sourceText.Length > 0
+            ? Visibility.Visible : Visibility.Collapsed;
+        DictionaryIcon.Icon = ServiceIcon.For(_dictionary);
+        DictionaryButton.ToolTip = Loc.T("popup.dictionaryTip", _dictionaryServices.First(d => d.Kind == _dictionary).Name);
     }
 
     private void Header_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)

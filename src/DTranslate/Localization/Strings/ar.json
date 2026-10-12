@@ -118,6 +118,7 @@
   "settings.opacity": "عتامة خلفية النوافذ",
   "settings.barColor": "لون شريط التحميل",
   "settings.coloredIcons": "أيقونات الخدمات الملوّنة",
+  "settings.showDictionaryButton": "إظهار زر تبديل القاموس في نافذة الترجمة",
   "settings.exit": "الخروج من البرنامج",
   "settings.close": "إغلاق الإعدادات",
 
@@ -127,6 +128,8 @@
   "popup.replaceTip": "استبدال النص المحدّد بالترجمة",
   "popup.switchTranslator": "تبديل المترجم",
   "popup.translatorTip": "المترجم: {0}. انقر لاختيار مترجم آخر",
+  "popup.switchDictionary": "تبديل القاموس",
+  "popup.dictionaryTip": "القاموس: {0}. انقر لاختيار قاموس آخر",
   "popup.settings": "الإعدادات",
   "popup.settingsTip": "إعدادات DTranslate",
   "popup.pin": "تثبيت",

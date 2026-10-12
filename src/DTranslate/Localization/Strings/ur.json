@@ -118,6 +118,7 @@
   "settings.opacity": "ونڈو کے پس منظر کی دھندلاہٹ",
   "settings.barColor": "لوڈنگ پٹی کا رنگ",
   "settings.coloredIcons": "رنگین سروس آئیکن",
+  "settings.showDictionaryButton": "ترجمے کی ونڈو میں لغت بدلنے کا بٹن دکھائیں",
   "settings.exit": "پروگرام سے باہر نکلیں",
   "settings.close": "ترتیبات بند کریں",
 
@@ -127,6 +128,8 @@
   "popup.replaceTip": "منتخب متن کو ترجمے سے بدلیں",
   "popup.switchTranslator": "مترجم بدلیں",
   "popup.translatorTip": "مترجم: {0}۔ کوئی اور منتخب کرنے کے لیے کلک کریں",
+  "popup.switchDictionary": "لغت بدلیں",
+  "popup.dictionaryTip": "لغت: {0}۔ کوئی اور منتخب کرنے کے لیے کلک کریں",
   "popup.settings": "ترتیبات",
   "popup.settingsTip": "DTranslate کی ترتیبات",
   "popup.pin": "پن کریں",

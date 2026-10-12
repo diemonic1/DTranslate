@@ -118,6 +118,7 @@
   "settings.opacity": "창 배경 불투명도",
   "settings.barColor": "로딩 막대 색",
   "settings.coloredIcons": "서비스 아이콘을 컬러로 표시",
+  "settings.showDictionaryButton": "번역 창에 사전 선택 버튼 보기",
   "settings.exit": "프로그램 종료",
   "settings.close": "설정 닫기",
 
@@ -127,6 +128,8 @@
   "popup.replaceTip": "선택한 텍스트를 번역으로 바꾸기",
   "popup.switchTranslator": "번역기 바꾸기",
   "popup.translatorTip": "번역기: {0}. 다른 번역기를 고르려면 클릭하세요",
+  "popup.switchDictionary": "사전 바꾸기",
+  "popup.dictionaryTip": "사전: {0}. 다른 사전을 고르려면 클릭하세요",
   "popup.settings": "설정",
   "popup.settingsTip": "DTranslate 설정",
   "popup.pin": "고정",

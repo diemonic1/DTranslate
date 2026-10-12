@@ -118,6 +118,7 @@
   "settings.opacity": "Непрозрачность фона окон",
   "settings.barColor": "Цвет полоски загрузки",
   "settings.coloredIcons": "Цветные значки переводчиков",
+  "settings.showDictionaryButton": "Показывать выбор словаря в окне перевода",
   "settings.exit": "Выйти из программы",
   "settings.close": "Закрыть настройки",
 
@@ -127,6 +128,8 @@
   "popup.replaceTip": "Заменить выделенный текст переводом",
   "popup.switchTranslator": "Переключить переводчик",
   "popup.translatorTip": "Переводчик: {0}. Нажмите, чтобы выбрать другой",
+  "popup.switchDictionary": "Переключить словарь",
+  "popup.dictionaryTip": "Словарь: {0}. Нажмите, чтобы выбрать другой",
   "popup.settings": "Настройки",
   "popup.settingsTip": "Настройки DTranslate",
   "popup.pin": "Закрепить",

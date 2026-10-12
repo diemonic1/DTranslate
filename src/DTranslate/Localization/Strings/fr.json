@@ -118,6 +118,7 @@
   "settings.opacity": "Opacité du fond des fenêtres",
   "settings.barColor": "Couleur de la barre de chargement",
   "settings.coloredIcons": "Icônes des services en couleur",
+  "settings.showDictionaryButton": "Afficher le choix du dictionnaire dans la fenêtre de traduction",
   "settings.exit": "Quitter le programme",
   "settings.close": "Fermer les paramètres",
 
@@ -127,6 +128,8 @@
   "popup.replaceTip": "Remplacer le texte sélectionné par la traduction",
   "popup.switchTranslator": "Changer de traducteur",
   "popup.translatorTip": "Traducteur : {0}. Cliquez pour en choisir un autre",
+  "popup.switchDictionary": "Changer de dictionnaire",
+  "popup.dictionaryTip": "Dictionnaire : {0}. Cliquez pour en choisir un autre",
   "popup.settings": "Paramètres",
   "popup.settingsTip": "Paramètres de DTranslate",
   "popup.pin": "Épingler",

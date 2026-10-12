@@ -118,6 +118,7 @@
   "settings.opacity": "Pencere arka planının opaklığı",
   "settings.barColor": "Yükleme çubuğunun rengi",
   "settings.coloredIcons": "Renkli hizmet simgeleri",
+  "settings.showDictionaryButton": "Çeviri penceresinde sözlük seçimini göster",
   "settings.exit": "Programdan çık",
   "settings.close": "Ayarları kapat",
 
@@ -127,6 +128,8 @@
   "popup.replaceTip": "Seçili metni çeviriyle değiştir",
   "popup.switchTranslator": "Çevirmeni değiştir",
   "popup.translatorTip": "Çevirmen: {0}. Başka birini seçmek için tıklayın",
+  "popup.switchDictionary": "Sözlüğü değiştir",
+  "popup.dictionaryTip": "Sözlük: {0}. Başka birini seçmek için tıklayın",
   "popup.settings": "Ayarlar",
   "popup.settingsTip": "DTranslate ayarları",
   "popup.pin": "Sabitle",

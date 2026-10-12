@@ -118,6 +118,7 @@
   "settings.opacity": "উইন্ডোর পটভূমির অস্বচ্ছতা",
   "settings.barColor": "লোডিং বারের রং",
   "settings.coloredIcons": "রঙিন পরিষেবা আইকন",
+  "settings.showDictionaryButton": "অনুবাদের উইন্ডোতে অভিধান বদলের বোতাম দেখান",
   "settings.exit": "প্রোগ্রাম থেকে প্রস্থান",
   "settings.close": "সেটিংস বন্ধ করুন",
 
@@ -127,6 +128,8 @@
   "popup.replaceTip": "নির্বাচিত টেক্সট অনুবাদ দিয়ে বদলান",
   "popup.switchTranslator": "অনুবাদক বদলান",
   "popup.translatorTip": "অনুবাদক: {0}। অন্যটি বেছে নিতে ক্লিক করুন",
+  "popup.switchDictionary": "অভিধান বদলান",
+  "popup.dictionaryTip": "অভিধান: {0}। অন্যটি বেছে নিতে ক্লিক করুন",
   "popup.settings": "সেটিংস",
   "popup.settingsTip": "DTranslate সেটিংস",
   "popup.pin": "পিন করুন",

@@ -106,11 +106,12 @@ internal sealed unsafe class TrayIcon : IDisposable
 
         switch ((int)Win32.LoWord(lParam))
         {
+            // Both buttons open the menu. With NOTIFYICON_VERSION_4 a left click arrives as
+            // NIN_SELECT (Enter/Space as NIN_KEYSELECT), with the icon's position in wParam.
             case Win32.WM_CONTEXTMENU:
+            case Win32.NIN_SELECT:
+            case Win32.NIN_KEYSELECT:
                 ShowMenu(Win32.LoWord(wParam), Win32.HiWordSigned(wParam));
-                break;
-            case Win32.WM_LBUTTONDBLCLK:
-                SettingsRequested?.Invoke();
                 break;
         }
         return true;
