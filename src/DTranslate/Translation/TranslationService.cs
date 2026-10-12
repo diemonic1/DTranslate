@@ -48,7 +48,15 @@ internal sealed class TranslationService
         var result = await translator.TranslateAsync(trimmed, null, target, ct);
 
         // The guess was wrong (e.g. Ukrainian text taken for Russian): ask again with the right target.
-        if (result.DetectedLanguage is { } detected)
+        // On its own a word is often taken for a related language in the same script: a Russian
+        // word that is also Ukrainian comes back as Ukrainian. Then the local guess is trusted.
+        if (result.DetectedLanguage is { } lookalike && Dictionaries.DictionaryText.IsSingleWord(trimmed) &&
+            DirectionResolver.LooksLike(trimmed, settings.MainLanguage) &&
+            DirectionResolver.IsLookalike(lookalike, settings.MainLanguage))
+        {
+            result = result with { DetectedLanguage = Languages.Base(settings.MainLanguage) };
+        }
+        else if (result.DetectedLanguage is { } detected)
         {
             var required = DirectionResolver.RequiredTarget(detected, settings.MainLanguage, settings.AlternateLanguage);
             if (!Languages.Same(required, target))

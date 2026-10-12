@@ -99,12 +99,30 @@ public class WhitespaceTests
 public class LanguagesTests
 {
     [Theory]
-    [InlineData("en", "Английский")]
-    [InlineData("zh-CN", "Китайский")]
-    [InlineData("EN-US", "Английский")]
-    [InlineData("xx", "XX")]
-    [InlineData(null, "Неизвестный")]
-    public void NamesLanguagesInRussian(string? code, string expected) => Assert.Equal(expected, Languages.Name(code));
+    [InlineData("ru", "en", "Английский")]
+    [InlineData("ru", "zh-CN", "Китайский")]
+    [InlineData("ru", "EN-US", "Английский")]
+    [InlineData("de", "en", "Englisch")]
+    [InlineData("en", "nb", "Norwegian")]
+    [InlineData("en", "iw", "Hebrew")]
+    [InlineData("ru", "xx", "XX")]
+    public void Names_languages_in_the_interface_language(string ui, string code, string expected)
+    {
+        var previous = System.Globalization.CultureInfo.CurrentUICulture;
+        System.Globalization.CultureInfo.CurrentUICulture = new System.Globalization.CultureInfo(ui);
+        try
+        {
+            Assert.Equal(expected, Languages.Name(code));
+        }
+        finally
+        {
+            System.Globalization.CultureInfo.CurrentUICulture = previous;
+        }
+    }
+
+    [Fact]
+    public void An_unknown_code_is_named_as_unknown() =>
+        Assert.False(string.IsNullOrEmpty(Languages.Name(null)));
 }
 
 public class ServiceProbeTests

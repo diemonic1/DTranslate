@@ -4,6 +4,7 @@ using DTranslate.Native;
 using DTranslate.Translation;
 using DTranslate.Util;
 using DTranslate.Views;
+using DTranslate.Localization;
 
 namespace DTranslate;
 
@@ -67,7 +68,7 @@ internal sealed class Actions
         var text = await _clipboard.CaptureSelectionAsync(trigger);
         if (text is null)
         {
-            _popup?.ShowMessage("Не удалось получить выделенный текст. Выделите текст и нажмите сочетание ещё раз.");
+            _popup?.ShowMessage(Loc.T("actions.noSelection"));
             return;
         }
 
@@ -113,7 +114,7 @@ internal sealed class Actions
         var text = await _clipboard.CaptureSelectionAsync(trigger);
         if (text is null)
         {
-            Report("DTranslate", "Не удалось получить выделенный текст.");
+            Report("DTranslate", Loc.T("actions.noSelectionShort"));
             return;
         }
 
@@ -124,11 +125,21 @@ internal sealed class Actions
         }
         catch (TranslationException e)
         {
-            Report("Перевод не выполнен", e.Message);
+            Report(Loc.T("actions.translationFailed"), e.Message);
             return;
         }
 
-        await PasteIntoAsync(source, TranslationService.KeepSurroundingWhitespace(text, outcome.Text), trigger);
+        if (await PasteIntoAsync(source, TranslationService.KeepSurroundingWhitespace(text, outcome.Text), trigger))
+            CopyAfterReplace(outcome.Text);
+    }
+
+    /// <summary>
+    /// With «Копировать перевод в буфер обмена при замене» on, the translation stays on the
+    /// clipboard after a replacement instead of what was there before.
+    /// </summary>
+    private void CopyAfterReplace(string translation)
+    {
+        if (_settings.Current.CopyOnReplace) _clipboard.SetText(translation.Trim());
     }
 
     private async Task FixLayoutAsync(HotkeyGesture trigger)
@@ -159,7 +170,7 @@ internal sealed class Actions
         _running = true;
         try
         {
-            await PasteIntoAsync(source, text, default);
+            if (await PasteIntoAsync(source, text, default)) CopyAfterReplace(text);
         }
         finally
         {
@@ -188,7 +199,7 @@ internal sealed class Actions
             for (var i = 0; i < 20 && Win32.GetForegroundWindow() != window; i++) await Task.Delay(10);
             if (Win32.GetForegroundWindow() != window)
             {
-                Report("DTranslate", "Не удалось вернуться в исходное окно для вставки.");
+                Report("DTranslate", Loc.T("actions.cannotReturn"));
                 return false;
             }
             await Task.Delay(30); // let the target restore its caret and selection
@@ -198,7 +209,7 @@ internal sealed class Actions
             case ClipboardService.PasteResult.Pasted:
                 return true;
             case ClipboardService.PasteResult.LeftOnClipboard:
-                Report("DTranslate", "Программа не приняла вставку. Текст скопирован в буфер обмена — вставьте его через Ctrl+V.");
+                Report("DTranslate", Loc.T("actions.pasteRejected"));
                 return false;
             default:
                 return false;

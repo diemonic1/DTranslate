@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Net.Http;
 using System.Net.Sockets;
+using DTranslate.Localization;
 
 namespace DTranslate.Translation;
 
@@ -10,25 +11,31 @@ public enum ProbeStatus
     Ok,
     NotResponding,
     WrongTranslation,
+
+    /// <summary>The service answered with an error.</summary>
+    Error,
 }
 
 public sealed record ProbeResult(ProbeStatus Status, long Milliseconds = 0)
 {
     public static readonly ProbeResult Waiting = new(ProbeStatus.Waiting);
 
-    /// <summary>The line shown under the service name.</summary>
+    /// <summary>The line shown under the service name, in the interface language.</summary>
     public string Text => Status switch
     {
-        ProbeStatus.Ok => $"Время ответа: {Milliseconds} мс",
-        ProbeStatus.NotResponding => "Сервис не отвечает",
-        ProbeStatus.WrongTranslation => "Ошибка перевода",
-        _ => "Ожидание ответа…",
+        ProbeStatus.Ok => Loc.T("probe.ok", Milliseconds),
+        ProbeStatus.NotResponding => Loc.T("probe.notResponding"),
+        ProbeStatus.WrongTranslation => Loc.T("probe.wrongTranslation"),
+        ProbeStatus.Error => Loc.T("probe.error"),
+        _ => Loc.T("probe.waiting"),
     };
 }
 
 /// <summary>
-/// Measures how fast a translator answers: "привет" with the source language detected, into
-/// English. Only a correct answer counts; a wrong one or a server error is a translation error.
+/// Measures how fast a service answers. A translator gets "привет" with the source language
+/// detected, into English, and only a correct answer counts; a wrong one or a server error is a
+/// translation error. A dictionary looks "привет" up from Russian into English, and any answer
+/// that is not an error counts, whatever it contains.
 /// </summary>
 internal static class ServiceProbe
 {
@@ -61,6 +68,26 @@ internal static class ServiceProbe
         catch (Exception)
         {
             return new ProbeResult(ProbeStatus.WrongTranslation);
+        }
+    }
+
+    public static async Task<ProbeResult> ProbeAsync(Dictionaries.IWordDictionary dictionary)
+    {
+        using var timeout = new CancellationTokenSource(Timeout);
+        var watch = Stopwatch.StartNew();
+        try
+        {
+            await dictionary.LookupAsync(Word, "ru", "en", timeout.Token);
+            watch.Stop();
+            return new ProbeResult(ProbeStatus.Ok, watch.ElapsedMilliseconds);
+        }
+        catch (Exception e) when (timeout.IsCancellationRequested || IsNoConnection(e))
+        {
+            return new ProbeResult(ProbeStatus.NotResponding);
+        }
+        catch (Exception)
+        {
+            return new ProbeResult(ProbeStatus.Error);
         }
     }
 

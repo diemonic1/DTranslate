@@ -2,6 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:views="clr-namespace:DTranslate.Views"
+        xmlns:loc="clr-namespace:DTranslate.Localization"
         Title="DTranslate — перевод"
         WindowStyle="SingleBorderWindow"
         ResizeMode="NoResize"
@@ -69,6 +70,7 @@
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
             <!-- Header: drag handle with the direction, then copy and replace | translator | settings | pin. -->
@@ -76,27 +78,27 @@
                        MouseLeftButtonDown="Header_MouseLeftButtonDown">
                 <StackPanel x:Name="ActionsPanel" DockPanel.Dock="Right" Orientation="Horizontal">
                     <Button x:Name="CopyButton" Style="{StaticResource IconButton}" Click="Copy_Click"
-                            AutomationProperties.Name="Копировать" ToolTip="Скопировать перевод и закрыть окно">
+                            AutomationProperties.Name="{loc:T popup.copy}" ToolTip="{loc:T popup.copyTip}">
                         <TextBlock Style="{StaticResource Glyph}" Text="&#xE8C8;" />
                     </Button>
                     <Button x:Name="ReplaceButton" Style="{StaticResource IconButton}" Click="Replace_Click"
-                            AutomationProperties.Name="Заменить" ToolTip="Заменить выделенный текст переводом">
+                            AutomationProperties.Name="{loc:T popup.replace}" ToolTip="{loc:T popup.replaceTip}">
                         <TextBlock Style="{StaticResource Glyph}" Text="&#xE8AB;" />
                     </Button>
                     <Rectangle Style="{StaticResource ToolbarSeparator}" />
                     <Button x:Name="TranslatorButton" Style="{StaticResource IconButton}" Click="Translator_Click"
-                            AutomationProperties.Name="Переключить переводчик">
+                            AutomationProperties.Name="{loc:T popup.switchTranslator}">
                         <!-- The current service's logo; a click opens the menu of services. -->
                         <views:ServiceIcon x:Name="TranslatorIcon" Width="11" Height="11" />
                     </Button>
                     <Rectangle Style="{StaticResource ToolbarSeparator}" />
                     <Button x:Name="SettingsButton" Style="{StaticResource IconButton}" Click="Settings_Click"
-                            AutomationProperties.Name="Настройки" ToolTip="Настройки DTranslate">
+                            AutomationProperties.Name="{loc:T popup.settings}" ToolTip="{loc:T popup.settingsTip}">
                         <TextBlock Style="{StaticResource Glyph}" Text="&#xE713;" />
                     </Button>
                     <Rectangle Style="{StaticResource ToolbarSeparator}" />
                     <Button x:Name="PinButton" Style="{StaticResource IconButton}" Click="Pin_Click"
-                            AutomationProperties.Name="Закрепить" ToolTip="Закрепить поверх всех окон">
+                            AutomationProperties.Name="{loc:T popup.pin}" ToolTip="{loc:T popup.pinTip}">
                         <!-- Pinned: the filled pin under the outline one. The filled glyph alone has
                              no needle. -->
                         <Grid>
@@ -106,7 +108,7 @@
                     </Button>
                 </StackPanel>
                 <TextBlock x:Name="DirectionText" VerticalAlignment="Center" Margin="2,0,12,0"
-                           FontSize="12" TextTrimming="CharacterEllipsis"
+                           TextTrimming="CharacterEllipsis" Opacity="0.6"
                            Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
             </DockPanel>
 
@@ -128,6 +130,17 @@
                     </ControlTemplate>
                 </views:SelectableText.Template>
             </views:SelectableText>
+
+            <!-- For a single word: examples, more translations and definitions from the dictionary
+                 chosen in the settings. Filled in code once the lookup answers. -->
+            <Border x:Name="DictionaryPanel" Grid.Row="3" Visibility="Collapsed" Margin="0,8,0,0" Padding="0,8,0,0"
+                    BorderThickness="0,1,0,0" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}">
+                <ScrollViewer MaxHeight="320" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                              Focusable="False">
+                    <!-- The right margin keeps the text clear of the scroll bar, which the theme draws over the content. -->
+                    <StackPanel x:Name="DictionaryContent" Margin="2,0,16,0" Grid.IsSharedSizeScope="True" />
+                </ScrollViewer>
+            </Border>
         </Grid>
     </Grid>
 </Window>

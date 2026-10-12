@@ -8,6 +8,13 @@ public enum TranslatorKind
     DeepL,
 }
 
+public enum DictionaryKind
+{
+    Google,
+    Reverso,
+    Wiktionary,
+}
+
 public enum PopupPlacement
 {
     /// <summary>Above the selected text, so the popup does not cover it.</summary>
@@ -41,9 +48,17 @@ public sealed class AppSettings
 
     public string DeepLApiKey { get; set; } = "";
 
+    /// <summary>For a single word, show more translations, definitions and examples under the translation.</summary>
+    public bool ShowDictionary { get; set; } = true;
+
+    public DictionaryKind Dictionary { get; set; } = DictionaryKind.Google;
+
     public ThemeKind Theme { get; set; } = ThemeKind.System;
 
     public double PopupFontSize { get; set; } = 14;
+
+    /// <summary>Font family of the translation and the dictionary in the popup; empty means the theme's font.</summary>
+    public string PopupFontFamily { get; set; } = "";
 
     public PopupPlacement PopupPlacement { get; set; } = PopupPlacement.AboveText;
 
@@ -54,14 +69,20 @@ public sealed class AppSettings
 
     public static int ClampOpacity(int percent) => Math.Clamp(percent, MinBackgroundOpacity, 100);
 
-    /// <summary>Colour of the loading bar, "#RRGGBB"; empty means the system accent colour.</summary>
-    public string LoadingBarColor { get; set; } = "";
+    /// <summary>Colour of the loading bar, "#RRGGBB" (white by default); empty means the system accent colour.</summary>
+    public string LoadingBarColor { get; set; } = "#FFFFFF";
 
     /// <summary>Translator logos in colour instead of single-colour.</summary>
-    public bool ColoredServiceIcons { get; set; }
+    public bool ColoredServiceIcons { get; set; } = true;
 
     /// <summary>Run with no tray icon at all; settings open by starting the exe again.</summary>
     public bool HideTrayIcon { get; set; }
+
+    /// <summary>Interface language code (<c>ru</c>, <c>en</c>…); empty means the system's.</summary>
+    public string InterfaceLanguage { get; set; } = "";
+
+    /// <summary>After replacing the selection with its translation, leave the translation on the clipboard.</summary>
+    public bool CopyOnReplace { get; set; }
 
     public AppSettings Clone() => (AppSettings)MemberwiseClone();
 }

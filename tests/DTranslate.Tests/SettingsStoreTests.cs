@@ -36,7 +36,9 @@ public sealed class SettingsStoreTests : IDisposable
             s.PopupFontSize = 15.5;
             s.BackgroundOpacity = 40;
             s.HideTrayIcon = true;
-            s.ColoredServiceIcons = true;
+            s.ColoredServiceIcons = false;
+            s.ShowDictionary = false;
+            s.Dictionary = DictionaryKind.Reverso;
         });
 
         var loaded = new SettingsStore(_key).Current;
@@ -45,7 +47,9 @@ public sealed class SettingsStoreTests : IDisposable
         Assert.Equal(15.5, loaded.PopupFontSize);
         Assert.Equal(40, loaded.BackgroundOpacity);
         Assert.True(loaded.HideTrayIcon);
-        Assert.True(loaded.ColoredServiceIcons);
+        Assert.False(loaded.ColoredServiceIcons);
+        Assert.False(loaded.ShowDictionary);
+        Assert.Equal(DictionaryKind.Reverso, loaded.Dictionary);
     }
 
     [Fact]
@@ -70,5 +74,27 @@ public sealed class SettingsStoreTests : IDisposable
         var loaded = new SettingsStore(_key).Current;
         Assert.Equal(100, loaded.BackgroundOpacity);
         Assert.Equal("fr", loaded.MainLanguage);
+    }
+
+    [Fact]
+    public void First_run_is_recorded_once_and_not_by_saving_settings()
+    {
+        var store = new SettingsStore(_key);
+        Assert.True(store.IsFirstRun);
+        store.Update(s => s.HideTrayIcon = true);
+        Assert.True(store.IsFirstRun);
+
+        store.MarkFirstRunDone();
+        Assert.False(new SettingsStore(_key).IsFirstRun);
+        using var key = Registry.CurrentUser.OpenSubKey(_key)!;
+        Assert.Equal(1, key.GetValue(SettingsStore.FirstRunValue));
+    }
+
+    [Fact]
+    public void New_settings_default_to_the_system_language_and_no_copy_on_replace()
+    {
+        var settings = new SettingsStore(_key).Current;
+        Assert.Equal("", settings.InterfaceLanguage);
+        Assert.False(settings.CopyOnReplace);
     }
 }

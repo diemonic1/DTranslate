@@ -4,6 +4,8 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Interop;
+using DTranslate.Dictionaries;
+using DTranslate.Localization;
 using DTranslate.Native;
 using DTranslate.Settings;
 using DTranslate.Translation;
@@ -23,6 +25,7 @@ namespace DTranslate.Views;
 public partial class TranslationPopup : Window
 {
     private readonly TranslationService _translations;
+    private readonly DictionaryService _dictionaries;
     private readonly SettingsStore _settings;
     private readonly Func<nint, string, Task> _replace;
     private readonly Func<string, bool> _copy;
@@ -34,6 +37,7 @@ public partial class TranslationPopup : Window
     private string? _translation;
     private TranslatorKind _translator;
     private CancellationTokenSource? _pending;
+    private CancellationTokenSource? _dictionaryLookup;
     private bool _userMoved;
 
     // Where the popup belongs, captured when it is shown: the selected text (physical pixels)
@@ -44,18 +48,19 @@ public partial class TranslationPopup : Window
     private bool _pinned;
 
     // The translator menu, created on first use. Response times are measured only when it opens.
-    private readonly ServiceEntry[] _services = ServiceEntry.CreateAll();
+    private readonly ServiceEntry<TranslatorKind>[] _services = ServiceEntries.Translators();
     private ContextMenu? _serviceMenu;
     private int _probeRound;
 
     // Over a fullscreen game the popup is put back on top now and then (see KeepAboveFullScreen).
     private readonly System.Windows.Threading.DispatcherTimer _keepOnTop = new() { Interval = TimeSpan.FromMilliseconds(250) };
 
-    internal TranslationPopup(TranslationService translations, SettingsStore settings,
+    internal TranslationPopup(TranslationService translations, DictionaryService dictionaries, SettingsStore settings,
         Func<nint, string, Task> replace, Func<string, bool> copy, Action openSettings)
     {
         _openSettings = openSettings;
         _translations = translations;
+        _dictionaries = dictionaries;
         _settings = settings;
         _replace = replace;
         _copy = copy;
@@ -76,6 +81,13 @@ public partial class TranslationPopup : Window
             if (IsVisible && !_warming && !_userMoved) Reposition();
         };
         _keepOnTop.Tick += (_, _) => RaiseToTop();
+        // Text set from code follows a change of the interface language; the XAML follows by itself.
+        Loc.Changed += () =>
+        {
+            foreach (var service in _services) service.Relocalize();
+            SetPinned(_pinned);
+            ShowTranslator();
+        };
         ApplyAppearance();
         _settings.Changed += _ =>
         {
@@ -144,6 +156,7 @@ public partial class TranslationPopup : Window
         Progress.Visibility = Visibility.Collapsed;
         ResultBox.Text = message;
         ActionsPanel.Visibility = Visibility.Collapsed;
+        HideDictionary();
         Present();
     }
 
@@ -249,19 +262,186 @@ public partial class TranslationPopup : Window
         _translation = outcome.Text;
         ShowTranslator();
         DirectionText.Text = $"{Languages.Name(outcome.Source)} → {Languages.Name(outcome.Target)}" +
-                             (outcome.FromCache ? " · из кеша" : "");
+                             (outcome.FromCache ? " · " + Loc.T("popup.fromCache") : "");
         ResultBox.Text = outcome.Text;
         ResultBox.ScrollToHome();
         SetActionsEnabled(true);
+        _ = LookUpWordAsync(outcome);
     }
 
     private void DisplayError(string message)
     {
         _translation = null;
         ShowTranslator();
-        DirectionText.Text = "Ошибка";
+        DirectionText.Text = Loc.T("popup.error");
         ResultBox.Text = message;
         SetActionsEnabled(false);
+        HideDictionary();
+    }
+
+    // ---- Dictionary -------------------------------------------------------------------------
+
+    /// <summary>
+    /// For a single word, asks the dictionary chosen in the settings for more and shows it under
+    /// the translation. A failed or empty lookup shows nothing: the translation is there anyway.
+    /// </summary>
+    private async Task LookUpWordAsync(TranslationOutcome outcome)
+    {
+        HideDictionary();
+        var settings = _settings.Current;
+        if (!settings.ShowDictionary || !DictionaryService.IsSingleWord(_sourceText) ||
+            string.IsNullOrEmpty(outcome.Target) || Languages.Same(outcome.Source, outcome.Target))
+            return;
+
+        var cts = _dictionaryLookup = new CancellationTokenSource();
+        try
+        {
+            var result = await _dictionaries.LookupAsync(_sourceText, outcome.Source, outcome.Target, outcome.Text,
+                settings.MainLanguage, settings.Dictionary, cts.Token);
+            if (cts.IsCancellationRequested || result.IsEmpty) return;
+            ShowDictionary(result, settings.Dictionary);
+        }
+        catch (OperationCanceledException) when (cts.IsCancellationRequested)
+        {
+        }
+        catch (Exception e)
+        {
+            Log.Error("Dictionary lookup failed", e);
+        }
+    }
+
+    private void HideDictionary()
+    {
+        _dictionaryLookup?.Cancel();
+        _dictionaryLookup = null;
+        DictionaryPanel.Visibility = Visibility.Collapsed;
+        DictionaryContent.Children.Clear();
+    }
+
+    private void ShowDictionary(DictionaryResult result, DictionaryKind kind)
+    {
+        var size = ResultBox.FontSize;
+        var small = Math.Max(size - 2, 10);
+        var content = DictionaryContent;
+        content.Children.Clear();
+
+        // One part of speech for everything (the usual case): named once, next to the first
+        // heading, instead of over every list.
+        var partsOfSpeech = result.Groups.Select(g => g.PartOfSpeech)
+            .Concat(result.Definitions.Select(g => g.PartOfSpeech))
+            .Where(p => p.Length > 0)
+            .Distinct()
+            .ToList();
+        var single = partsOfSpeech.Count <= 1;
+        var sharedPos = single ? partsOfSpeech.FirstOrDefault() : null;
+
+        if (result.Examples.Count > 0)
+        {
+            StartSection(Loc.T("popup.examples"), null, small);
+            foreach (var example in result.Examples)
+            {
+                var block = new StackPanel { Margin = new Thickness(0, 2, 0, 4) };
+                block.Children.Add(Text(example.Text, small, italic: true));
+                if (example.Translation is not null) block.Children.Add(Text(example.Translation, small, secondary: true));
+                content.Children.Add(block);
+            }
+        }
+
+        if (result.Groups.Count > 0)
+        {
+            StartSection(Loc.T("popup.moreTranslations"), sharedPos, small);
+            sharedPos = null;
+            foreach (var group in result.Groups)
+            {
+                if (!single && group.PartOfSpeech.Length > 0) content.Children.Add(PartOfSpeech(DictionaryText.PartOfSpeechName(group.PartOfSpeech), small));
+                var grid = new Grid();
+                // The words line up in one column across all parts of speech.
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto, SharedSizeGroup = "Word" });
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                foreach (var term in group.Terms)
+                {
+                    grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                    var row = grid.RowDefinitions.Count - 1;
+                    var word = Text(term.Word, size - 1, margin: new Thickness(0, 1, 16, 1));
+                    word.FontWeight = FontWeights.SemiBold;
+                    Grid.SetRow(word, row);
+                    grid.Children.Add(word);
+                    if (term.Reverse.Count == 0) continue;
+                    var reverse = Text(string.Join(", ", term.Reverse), small, secondary: true, margin: new Thickness(0, 1, 0, 1));
+                    reverse.VerticalAlignment = VerticalAlignment.Center;
+                    Grid.SetRow(reverse, row);
+                    Grid.SetColumn(reverse, 1);
+                    grid.Children.Add(reverse);
+                }
+                content.Children.Add(grid);
+            }
+        }
+
+        if (result.Definitions.Count > 0)
+        {
+            StartSection(Loc.T("popup.definitions"), sharedPos, small);
+            foreach (var group in result.Definitions)
+            {
+                if (!single && group.PartOfSpeech.Length > 0) content.Children.Add(PartOfSpeech(DictionaryText.PartOfSpeechName(group.PartOfSpeech), small));
+                var number = 0;
+                foreach (var definition in group.Definitions)
+                {
+                    content.Children.Add(Text($"{++number}. {definition.Text}", size - 1, margin: new Thickness(0, 1, 0, 0)));
+                    if (definition.Example is not null)
+                        content.Children.Add(Text($"«{definition.Example}»", small, secondary: true, italic: true, margin: new Thickness(14, 0, 0, 2)));
+                }
+            }
+        }
+
+        // Where it came from: only a note, so fainter than everything else.
+        var source = Text(Loc.T("popup.dictionarySource", _dictionaries.Get(kind).Name, Languages.Name(result.Source), Languages.Name(result.Target)),
+            small - 1, secondary: true, margin: new Thickness(0, 10, 0, 0));
+        source.Opacity = 0.6;
+        content.Children.Add(source);
+        DictionaryPanel.Visibility = Visibility.Visible;
+    }
+
+    /// <summary>A thin line between sections (not above the first), then the section's title.</summary>
+    private void StartSection(string title, string? partOfSpeech, double size)
+    {
+        var content = DictionaryContent;
+        if (content.Children.Count > 0)
+        {
+            var line = new Border { Height = 1, Margin = new Thickness(0, 8, 0, 8) };
+            line.SetResourceReference(Border.BackgroundProperty, "DividerStrokeColorDefaultBrush");
+            content.Children.Add(line);
+        }
+
+        var heading = Text(title, size, margin: new Thickness(0, 0, 0, 3));
+        heading.FontWeight = FontWeights.SemiBold;
+        if (!string.IsNullOrEmpty(partOfSpeech))
+        {
+            // Lower case after the title, except in German, where nouns («Substantiv») keep their capital.
+            var name = DictionaryText.PartOfSpeechName(partOfSpeech);
+            if (Loc.Language != "de") name = name.ToLower(System.Globalization.CultureInfo.CurrentUICulture);
+            var pos = new System.Windows.Documents.Run($" · {name}") { FontWeight = FontWeights.Normal };
+            pos.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, "TextFillColorSecondaryBrush");
+            heading.Inlines.Add(pos);
+        }
+        content.Children.Add(heading);
+    }
+
+    private static TextBlock PartOfSpeech(string text, double size) =>
+        Text(text, size - 1, secondary: true, margin: new Thickness(0, 4, 0, 2));
+
+    private static TextBlock Text(string text, double size, bool secondary = false, bool italic = false, Thickness margin = default)
+    {
+        var block = new TextBlock
+        {
+            Text = text,
+            FontSize = size,
+            TextWrapping = TextWrapping.Wrap,
+            Margin = margin,
+            FontStyle = italic ? FontStyles.Italic : FontStyles.Normal,
+        };
+        block.SetResourceReference(TextBlock.ForegroundProperty,
+            secondary ? "TextFillColorSecondaryBrush" : "TextFillColorPrimaryBrush");
+        return block;
     }
 
     /// <summary>Translates again with the other translator (the switch in the header), bypassing the cache.</summary>
@@ -271,7 +451,7 @@ public partial class TranslationPopup : Window
         var cts = _pending = new CancellationTokenSource();
 
         ShowTranslator();
-        DirectionText.Text = "Перевод…";
+        DirectionText.Text = Loc.T("popup.translating");
         Progress.Visibility = Visibility.Visible;
         SetActionsEnabled(false);
 
@@ -305,6 +485,7 @@ public partial class TranslationPopup : Window
     {
         if (!IsVisible) return;
         _pending?.Cancel();
+        HideDictionary();
         OutsideInputWatcher.Stop();
         _keepOnTop.Stop();
         SetPinned(false);
@@ -317,6 +498,18 @@ public partial class TranslationPopup : Window
     private void ApplyAppearance()
     {
         ResultBox.FontSize = Math.Clamp(_settings.Current.PopupFontSize, 10, 32);
+        if (PopupFonts.Family(_settings.Current.PopupFontFamily) is { } family)
+        {
+            ResultBox.FontFamily = family;
+            System.Windows.Documents.TextElement.SetFontFamily(DictionaryPanel, family);
+        }
+        else
+        {
+            ResultBox.ClearValue(FontFamilyProperty);
+            DictionaryPanel.ClearValue(System.Windows.Documents.TextElement.FontFamilyProperty);
+        }
+        // The direction is only a note: as small and faint as the dictionary's source line.
+        DirectionText.FontSize = Math.Max(ResultBox.FontSize - 2, 10) - 1;
         BackgroundLayer.Opacity = AppSettings.ClampOpacity(_settings.Current.BackgroundOpacity) / 100.0;
     }
 
@@ -345,7 +538,7 @@ public partial class TranslationPopup : Window
         var menu = _serviceMenu ??= CreateServiceMenu();
         // The current one in bold: with an icon the Fluent menu shows no check mark.
         foreach (MenuItem item in menu.Items)
-            item.FontWeight = ((ServiceEntry)item.Header).Kind == _translator ? FontWeights.SemiBold : FontWeights.Normal;
+            item.FontWeight = ((ServiceEntry<TranslatorKind>)item.Header).Kind == _translator ? FontWeights.SemiBold : FontWeights.Normal;
         menu.IsOpen = true;
         _ = ProbeServicesAsync();
     }
@@ -359,7 +552,7 @@ public partial class TranslationPopup : Window
             {
                 Header = service,
                 HeaderTemplate = (DataTemplate)FindResource("ServiceHeader"),
-                Icon = new ServiceIcon { Kind = service.Kind, Width = 16, Height = 16 },
+                Icon = new ServiceIcon { Icon = service.Icon, Width = 16, Height = 16 },
             };
             item.Click += (_, _) => SelectTranslator(service.Kind);
             menu.Items.Add(item);
@@ -399,14 +592,14 @@ public partial class TranslationPopup : Window
     {
         _pinned = pinned;
         PinFill.Visibility = pinned ? Visibility.Visible : Visibility.Hidden;
-        PinButton.ToolTip = pinned ? "Открепить (окно снова будет закрываться при щелчке снаружи)" : "Закрепить поверх всех окон";
+        PinButton.ToolTip = Loc.T(pinned ? "popup.unpinTip" : "popup.pinTip");
     }
 
     /// <summary>The current translator's logo, with a tooltip naming it.</summary>
     private void ShowTranslator()
     {
-        TranslatorIcon.Kind = _translator;
-        TranslatorButton.ToolTip = $"Переводчик: {(_translator == TranslatorKind.DeepL ? "DeepL" : "Google")}. Нажмите, чтобы выбрать другой";
+        TranslatorIcon.Icon = ServiceIcon.For(_translator);
+        TranslatorButton.ToolTip = Loc.T("popup.translatorTip", _translator == TranslatorKind.DeepL ? "DeepL" : "Google");
     }
 
     private void Header_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)

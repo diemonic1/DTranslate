@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json;
+using DTranslate.Localization;
 
 namespace DTranslate.Translation;
 
@@ -14,7 +15,7 @@ namespace DTranslate.Translation;
 internal sealed class GoogleTranslator : ITranslator
 {
     public const string PrimaryHost = "https://translate.googleapis.com/";
-    private const string ClientId = "dict-chrome-ex";
+    internal const string ClientId = "dict-chrome-ex";
     private const string FallbackUrl = "https://clients5.google.com/translate_a/t";
 
     public string Name => "Google";
@@ -69,14 +70,14 @@ internal sealed class GoogleTranslator : ITranslator
                         builder.Append(trans.GetString());
                 }
             }
-            if (builder.Length == 0) throw new TranslationException("Google: пустой ответ сервера.");
+            if (builder.Length == 0) throw new TranslationException(Loc.T("error.emptyResponse", "Google"));
 
             string? src = root.TryGetProperty("src", out var s) && s.ValueKind == JsonValueKind.String ? s.GetString() : null;
             return new TranslationResult(builder.ToString(), string.IsNullOrEmpty(src) ? null : src);
         }
         catch (JsonException e)
         {
-            throw new TranslationException("Google: не удалось разобрать ответ сервера.", e);
+            throw new TranslationException(Loc.T("error.badResponse", "Google"), e);
         }
     }
 
@@ -88,22 +89,22 @@ internal sealed class GoogleTranslator : ITranslator
             using var document = JsonDocument.Parse(json);
             var root = document.RootElement;
             if (root.ValueKind != JsonValueKind.Array || root.GetArrayLength() == 0)
-                throw new TranslationException("Google: неожиданный формат ответа.");
+                throw new TranslationException(Loc.T("error.unexpectedFormat", "Google"));
 
             var fields = root[0].ValueKind == JsonValueKind.Array ? root[0] : root;
             var text = fields.GetArrayLength() > 0 && fields[0].ValueKind == JsonValueKind.String ? fields[0].GetString() : null;
-            if (string.IsNullOrEmpty(text)) throw new TranslationException("Google: пустой ответ сервера.");
+            if (string.IsNullOrEmpty(text)) throw new TranslationException(Loc.T("error.emptyResponse", "Google"));
 
             var src = fields.GetArrayLength() > 1 && fields[1].ValueKind == JsonValueKind.String ? fields[1].GetString() : null;
             return new TranslationResult(text, src);
         }
         catch (JsonException e)
         {
-            throw new TranslationException("Google: не удалось разобрать ответ сервера.", e);
+            throw new TranslationException(Loc.T("error.badResponse", "Google"), e);
         }
     }
 
-    private static string ToGoogleCode(string code) => Languages.Base(code) switch
+    internal static string ToGoogleCode(string code) => Languages.Base(code) switch
     {
         "zh" => "zh-CN",
         "nb" => "no",

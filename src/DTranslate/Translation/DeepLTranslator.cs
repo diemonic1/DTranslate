@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 using DTranslate.Util;
+using DTranslate.Localization;
 
 namespace DTranslate.Translation;
 
@@ -42,7 +43,7 @@ internal sealed class DeepLTranslator(Func<string> apiKey) : ITranslator
             }
             catch (HttpRequestException e) when (e.StatusCode == (HttpStatusCode)456)
             {
-                throw new TranslationException("DeepL: исчерпан лимит символов API-ключа.", e);
+                throw new TranslationException(Loc.T("error.deeplQuota"), e);
             }
             catch (Exception e) when (e is not TranslationException && (e is not OperationCanceledException || !ct.IsCancellationRequested))
             {
@@ -97,8 +98,7 @@ internal sealed class DeepLTranslator(Func<string> apiKey) : ITranslator
                 body.Contains("Too many requests", StringComparison.OrdinalIgnoreCase) ||
                 body.Contains("\"code\":1042911", StringComparison.Ordinal))
             {
-                throw new TranslationException(
-                    "DeepL: бесплатный доступ временно ограничен. Повторите позже или укажите API-ключ в настройках.");
+                throw new TranslationException(Loc.T("error.deeplLimited"));
             }
             response.EnsureSuccessStatusCode();
             return Parse(body);
@@ -147,9 +147,9 @@ internal sealed class DeepLTranslator(Func<string> apiKey) : ITranslator
         }
         catch (JsonException e)
         {
-            throw new TranslationException("DeepL: не удалось разобрать ответ сервера.", e);
+            throw new TranslationException(Loc.T("error.badResponse", "DeepL"), e);
         }
-        throw new TranslationException("DeepL: пустой ответ сервера.");
+        throw new TranslationException(Loc.T("error.emptyResponse", "DeepL"));
     }
 
     private static string ToApiSource(string code) => Languages.Base(code).ToUpperInvariant();

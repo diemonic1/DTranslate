@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Headers;
+using DTranslate.Localization;
 
 namespace DTranslate.Translation;
 
@@ -46,11 +47,11 @@ internal static class Http
 
     public static TranslationException NetworkError(string service, Exception e) => e switch
     {
-        TaskCanceledException => new TranslationException($"{service}: сервер не ответил вовремя.", e),
+        TaskCanceledException => new TranslationException(Loc.T("error.timeout", service), e),
         HttpRequestException { StatusCode: HttpStatusCode.TooManyRequests } =>
-            new TranslationException($"{service}: слишком много запросов, попробуйте позже.", e),
+            new TranslationException(Loc.T("error.tooManyRequests", service), e),
         HttpRequestException { StatusCode: not null } http =>
-            new TranslationException($"{service}: ошибка сервера ({(int)http.StatusCode!}).", e),
-        _ => new TranslationException($"{service}: нет соединения с сервером.", e),
+            new TranslationException(Loc.T("error.server", service, (int)http.StatusCode!), e),
+        _ => new TranslationException(Loc.T("error.noConnection", service), e),
     };
 }

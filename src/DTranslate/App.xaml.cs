@@ -6,6 +6,7 @@ using DTranslate.Settings;
 using DTranslate.Translation;
 using DTranslate.Util;
 using DTranslate.Views;
+using DTranslate.Localization;
 
 namespace DTranslate;
 
@@ -28,6 +29,7 @@ public partial class App : Application
     private TrayIcon _tray = null!;
     private HotkeyService _hotkeys = null!;
     private TranslationService _translations = null!;
+    private Dictionaries.DictionaryService _dictionaries = null!;
     private TranslationPopup _popup = null!;
     private LoadingBar _loading = null!;
     private SettingsWindow? _settingsWindow;
@@ -51,6 +53,8 @@ public partial class App : Application
             Log.Info($"Unhandled error: {args.Exception}");
             args.Handled = true;
         };
+        // Before any window or message: everything is created in the interface language.
+        Loc.Apply(_settings.Current.InterfaceLanguage);
         ApplyTheme(_settings.Current.Theme);
         ServiceIcon.Colored = _settings.Current.ColoredServiceIcons;
 
@@ -63,12 +67,13 @@ public partial class App : Application
         _translations = new TranslationService(_settings);
         Actions? actionsRef = null;
         _translations.DeepL.KeyRejected += () => Dispatcher.BeginInvoke(() =>
-            actionsRef?.Report("DeepL", "Ключ API отклонён. Используется бесплатный веб-доступ — проверьте ключ в настройках."));
+            actionsRef?.Report("DeepL", Loc.T("tray.deeplKeyRejected")));
         _translations.WarmUp(_settings.Current.Translator);
+        _dictionaries = new Dictionaries.DictionaryService();
 
         var clipboard = new ClipboardService(_host);
         var actions = actionsRef = new Actions(clipboard, _translations, _settings, _tray);
-        _popup = new TranslationPopup(_translations, _settings, actions.ReplaceFromPopupAsync, actions.Copy, OpenSettings);
+        _popup = new TranslationPopup(_translations, _dictionaries, _settings, actions.ReplaceFromPopupAsync, actions.Copy, OpenSettings);
         _loading = new LoadingBar();
         _loading.SetColor(_settings.Current.LoadingBarColor);
         actions.AttachViews(_popup, _loading);
@@ -79,14 +84,14 @@ public partial class App : Application
         if (failed.Count > 0)
         {
             if (_tray.IsVisible)
-                _tray.Notify("Горячие клавиши не назначены",
-                    $"Сочетания заняты другой программой: {string.Join(", ", failed)}. Измените их в настройках.");
+                _tray.Notify(Loc.T("tray.hotkeysFailedTitle"), Loc.T("tray.hotkeysFailedText", string.Join(", ", failed)));
             else
                 // Without an icon there is nowhere to say it; the settings show which ones failed.
-                Dispatcher.BeginInvoke(OpenSettings);
+                Dispatcher.BeginInvoke(() => OpenSettings());
         }
 
         _settings.Changed += OnSettingsChanged;
+        if (_settings.IsFirstRun) Dispatcher.BeginInvoke(WelcomeFirstRun, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
         Log.Info($"Started in {watch.ElapsedMilliseconds} ms (since process start {(DateTime.Now - Process.GetCurrentProcess().StartTime).TotalMilliseconds:F0} ms)");
 
         // After the tray icon is up: render the popup once off-screen so its first real show is instant.
@@ -113,6 +118,7 @@ public partial class App : Application
 
     private void OnSettingsChanged(AppSettings settings)
     {
+        Loc.Apply(settings.InterfaceLanguage);
         ApplyHotkeys();
         ApplyTheme(settings.Theme);
         ServiceIcon.Colored = settings.ColoredServiceIcons;
@@ -135,11 +141,29 @@ public partial class App : Application
         };
     }
 
-    private void OpenSettings()
+    /// <summary>
+    /// The first launch: the settings open by themselves, saying that the program now lives in the
+    /// tray, and the tray icon says so too. Recorded once, so it never happens again.
+    /// </summary>
+    private void WelcomeFirstRun()
+    {
+        OpenSettings(firstRun: true);
+        if (_tray.IsVisible)
+        {
+            var hotkey = HotkeyGesture.Parse(_settings.Current.ShowTranslationHotkey);
+            _tray.Notify(Loc.T("firstRun.trayTitle"), Loc.T("firstRun.trayText", hotkey.IsEmpty ? "—" : hotkey.ToString()));
+        }
+        _settings.MarkFirstRunDone();
+        Log.Info("First launch: settings and the tray note shown");
+    }
+
+    private void OpenSettings() => OpenSettings(firstRun: false);
+
+    private void OpenSettings(bool firstRun)
     {
         if (_settingsWindow is null)
         {
-            _settingsWindow = new SettingsWindow(_settings, _hotkeys, _translations, () => Shutdown());
+            _settingsWindow = new SettingsWindow(_settings, _hotkeys, _translations, _dictionaries, () => Shutdown(), firstRun);
             _settingsWindow.Closed += (_, _) => _settingsWindow = null;
             _settingsWindow.Show();
         }
@@ -171,7 +195,7 @@ public partial class App : Application
 
         _activateEvent = new EventWaitHandle(false, EventResetMode.AutoReset, ActivateEventName);
         _activateWait = ThreadPool.RegisterWaitForSingleObject(_activateEvent,
-            (_, _) => Dispatcher.BeginInvoke(OpenSettings), null, Timeout.Infinite, executeOnlyOnce: false);
+            (_, _) => Dispatcher.BeginInvoke(() => OpenSettings()), null, Timeout.Infinite, executeOnlyOnce: false);
         return true;
     }
 

@@ -36,6 +36,8 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Assets\app.ico" LogicalName="app.ico" />
+    <!-- Interface strings: separate files while developing, built into the exe. -->
+    <EmbeddedResource Include="Localization\Strings\*.json" LogicalName="DTranslate.Strings.%(Filename).json" />
     <Resource Include="Assets\google.png" />
     <Resource Include="Assets\deepl.png" />
     <Resource Include="Assets\google_color.png" />

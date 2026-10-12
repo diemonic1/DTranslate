@@ -1,8 +1,11 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Media;
+using DTranslate.Dictionaries;
 using DTranslate.Input;
+using DTranslate.Localization;
 using DTranslate.Native;
 using DTranslate.Settings;
 using DTranslate.Translation;
@@ -13,7 +16,7 @@ namespace DTranslate.Views;
 /// <summary>Settings. Every change is applied and saved immediately.</summary>
 public partial class SettingsWindow : Window
 {
-    private static readonly double[] FontSizes = [12, 13, 14, 15, 16, 18, 20, 24];
+    private static readonly double[] FontSizes = Enumerable.Range(10, 15).Select(size => (double)size).ToArray();
 
     private readonly SettingsStore _settings;
     private readonly HotkeyService _hotkeys;
@@ -22,14 +25,23 @@ public partial class SettingsWindow : Window
     // True until the saved settings are shown: the controls report changes while the XAML loads.
     private bool _loading = true;
 
-    private readonly ServiceEntry[] _services = ServiceEntry.CreateAll();
+    private readonly ServiceEntry<TranslatorKind>[] _services = ServiceEntries.Translators();
+    private readonly ServiceEntry<DictionaryKind>[] _dictionaryServices = ServiceEntries.Dictionaries();
     private readonly TranslationService _translations;
+    private readonly DictionaryService _dictionaries;
     private int _probeRound;
+    private int _dictionaryProbeRound;
 
-    internal SettingsWindow(SettingsStore settings, HotkeyService hotkeys, TranslationService translations, Action exitApp)
+    /// <summary>An interface language in the list: a code, or empty for the system's.</summary>
+    private sealed record UiLanguage(string Value, string Name);
+
+    /// <param name="firstRun">The settings opened by themselves on the first launch: say why, and that the program lives in the tray.</param>
+    internal SettingsWindow(SettingsStore settings, HotkeyService hotkeys, TranslationService translations,
+        DictionaryService dictionaries, Action exitApp, bool firstRun = false)
     {
         _settings = settings;
         _translations = translations;
+        _dictionaries = dictionaries;
         _hotkeys = hotkeys;
         _exitApp = exitApp;
         InitializeComponent();
@@ -47,14 +59,16 @@ public partial class SettingsWindow : Window
             box.PreviewKeyDown += HotkeyBox_PreviewKeyDown;
         }
 
-        VersionText.Text = $"Версия {AppVersion.Current}";
+        FirstRunBanner.Visibility = firstRun ? Visibility.Visible : Visibility.Collapsed;
         TranslatorCombo.ItemsSource = _services;
-        BarColorCombo.ItemsSource = LoadingBarColors.All;
-        MainLanguageCombo.ItemsSource = Languages.Selectable;
-        AlternateLanguageCombo.ItemsSource = Languages.Selectable;
+        DictionaryCombo.ItemsSource = _dictionaryServices;
         FontSizeCombo.ItemsSource = FontSizes;
+        FontList.ItemsSource = PopupFonts.All;
+        CollectionViewSource.GetDefaultView(PopupFonts.All).Filter = font =>
+            PopupFonts.Matches((PopupFonts.Choice)font, FontSearchBox.Text);
 
         Load();
+        Loc.Changed += OnLanguageChanged;
         SourceInitialized += (_, _) =>
         {
             ApplyBackground();
@@ -65,6 +79,7 @@ public partial class SettingsWindow : Window
         {
             Keyboard.ClearFocus();
             _ = ProbeServicesAsync();
+            _ = ProbeDictionariesAsync();
         };
         // Never leave the shortcuts suspended once the user is no longer recording one.
         Deactivated += (_, _) => Keyboard.ClearFocus();
@@ -72,6 +87,7 @@ public partial class SettingsWindow : Window
         {
             _hotkeys.Resume();
             _settings.Changed -= OnSettingsChanged;
+            Loc.Changed -= OnLanguageChanged;
         };
         _settings.Changed += OnSettingsChanged;
     }
@@ -85,22 +101,81 @@ public partial class SettingsWindow : Window
         LayoutHotkeyBox.Text = Display(s.FixLayoutHotkey);
 
         TranslatorCombo.SelectedIndex = s.Translator == TranslatorKind.DeepL ? 1 : 0;
-        MainLanguageCombo.SelectedItem = Languages.Selectable.FirstOrDefault(l => l.Code == Languages.Base(s.MainLanguage));
-        AlternateLanguageCombo.SelectedItem = Languages.Selectable.FirstOrDefault(l => l.Code == Languages.Base(s.AlternateLanguage));
+        ShowLanguageLists();
         DeepLKeyBox.Password = s.DeepLApiKey;
+        ShowDictionaryCheck.IsChecked = s.ShowDictionary;
+        DictionaryCombo.SelectedItem = _dictionaryServices.FirstOrDefault(d => d.Kind == s.Dictionary) ?? _dictionaryServices[0];
 
         ThemeCombo.SelectedIndex = (int)s.Theme;
         FontSizeCombo.SelectedItem = FontSizes.OrderBy(f => Math.Abs(f - s.PopupFontSize)).First();
+        ShowFontFamily(s.PopupFontFamily);
         PlacementCombo.SelectedIndex = (int)s.PopupPlacement;
         HideTrayCheck.IsChecked = s.HideTrayIcon;
+        CopyOnReplaceCheck.IsChecked = s.CopyOnReplace;
         ColoredIconsCheck.IsChecked = s.ColoredServiceIcons;
-        BarColorCombo.SelectedItem = LoadingBarColors.All.FirstOrDefault(c =>
-            string.Equals(c.Value, s.LoadingBarColor, StringComparison.OrdinalIgnoreCase)) ?? LoadingBarColors.All[0];
+        ShowBarColor(s.LoadingBarColor);
         OpacitySlider.Value = AppSettings.ClampOpacity(s.BackgroundOpacity);
         OpacityText.Text = $"{(int)OpacitySlider.Value} %";
         _loading = false;
 
         RefreshHotkeyErrors();
+    }
+
+    /// <summary>
+    /// The lists whose items are named in the interface language, filled again for it: the
+    /// interface languages, the translation languages. Also the texts set from code.
+    /// </summary>
+    private void ShowLanguageLists()
+    {
+        var wasLoading = _loading;
+        _loading = true;
+        var s = _settings.Current;
+
+        Title = Loc.T("settings.title", AppVersion.Current);
+        VersionText.Text = Loc.T("settings.version", AppVersion.Current);
+        FlowDirection = Loc.IsRightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
+
+        UiLanguage[] uiLanguages =
+        [
+            new("", Loc.T("settings.uiLanguageSystem", Loc.NativeName(Loc.SystemLanguage()))),
+            .. Loc.Supported.Select(l => new UiLanguage(l.Code, l.NativeName)),
+        ];
+        UiLanguageCombo.ItemsSource = uiLanguages;
+        UiLanguageCombo.SelectedItem = uiLanguages.FirstOrDefault(l => l.Value == (Loc.IsSupported(s.InterfaceLanguage) ? s.InterfaceLanguage : ""));
+
+        var languages = Languages.Selectable;
+        MainLanguageCombo.ItemsSource = languages;
+        AlternateLanguageCombo.ItemsSource = languages;
+        MainLanguageCombo.SelectedItem = languages.FirstOrDefault(l => l.Code == Languages.Base(s.MainLanguage));
+        AlternateLanguageCombo.SelectedItem = languages.FirstOrDefault(l => l.Code == Languages.Base(s.AlternateLanguage));
+        _loading = wasLoading;
+    }
+
+    /// <summary>The XAML follows the interface language by itself; the texts set from code are set again.</summary>
+    private void OnLanguageChanged()
+    {
+        ShowLanguageLists();
+        foreach (var service in _services) service.Relocalize();
+        foreach (var service in _dictionaryServices) service.Relocalize();
+        foreach (var (box, (action, _)) in _hotkeyBoxes)
+            if (!box.IsKeyboardFocused) box.Text = Display(Get(action));
+        ShowBarColor(_settings.Current.LoadingBarColor);
+        ShowFontFamily(_settings.Current.PopupFontFamily);
+        FontList.Items.Refresh();
+        RefreshHotkeyErrors();
+    }
+
+    private void UiLanguage_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loading || UiLanguageCombo.SelectedItem is not UiLanguage language) return;
+        // Applied by the app when the setting changes (see App.OnSettingsChanged).
+        _settings.Update(s => s.InterfaceLanguage = language.Value);
+    }
+
+    private void CopyOnReplace_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        _settings.Update(s => s.CopyOnReplace = CopyOnReplaceCheck.IsChecked == true);
     }
 
     private void OnSettingsChanged(AppSettings _)
@@ -127,7 +202,7 @@ public partial class SettingsWindow : Window
     }
 
     private static string Display(string gesture) =>
-        HotkeyGesture.Parse(gesture) is { IsEmpty: false } parsed ? parsed.ToString() : "Нет";
+        HotkeyGesture.Parse(gesture) is { IsEmpty: false } parsed ? parsed.ToString() : Loc.T("settings.hotkey.none");
 
     // ---- Hotkey recording -------------------------------------------------------------------
 
@@ -135,7 +210,7 @@ public partial class SettingsWindow : Window
     {
         // Our own shortcuts would swallow the keys being recorded.
         _hotkeys.Suspend();
-        ((TextBox)sender).Text = "Нажмите сочетание…";
+        ((TextBox)sender).Text = Loc.T("settings.hotkey.press");
     }
 
     private void HotkeyBox_LostFocus(object sender, KeyboardFocusChangedEventArgs e)
@@ -172,14 +247,14 @@ public partial class SettingsWindow : Window
 
         if (HotkeyGesture.IsModifierKey(key))
         {
-            box.Text = modifiers != ModifierKeys.None ? PartialText(modifiers) : "Нажмите сочетание…";
+            box.Text = modifiers != ModifierKeys.None ? PartialText(modifiers) : Loc.T("settings.hotkey.press");
             return;
         }
 
         var gesture = new HotkeyGesture(modifiers, key);
         if (!gesture.IsValid)
         {
-            ShowError(error, "Нужен хотя бы один из Ctrl, Alt, Shift или Win.");
+            ShowError(error, Loc.T("settings.hotkey.needModifier"));
             return;
         }
 
@@ -187,7 +262,7 @@ public partial class SettingsWindow : Window
             v.Action != action && HotkeyGesture.Parse(Get(v.Action)) == gesture);
         if (duplicate.Error is not null)
         {
-            ShowError(error, "Это сочетание уже назначено другому действию.");
+            ShowError(error, Loc.T("settings.hotkey.duplicate"));
             return;
         }
 
@@ -231,7 +306,7 @@ public partial class SettingsWindow : Window
         {
             var gesture = HotkeyGesture.Parse(Get(action));
             if (gesture.IsValid && !_hotkeys.IsRegistered(action))
-                ShowError(error, "Сочетание занято другой программой — выберите другое.");
+                ShowError(error, Loc.T("settings.hotkey.taken"));
             else
                 error.Visibility = Visibility.Collapsed;
         }
@@ -256,10 +331,99 @@ public partial class SettingsWindow : Window
         });
     }
 
+    private void Dictionary_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        _settings.Update(s =>
+        {
+            s.ShowDictionary = ShowDictionaryCheck.IsChecked == true;
+            if (DictionaryCombo.SelectedItem is ServiceEntry<DictionaryKind> dictionary) s.Dictionary = dictionary.Kind;
+        });
+    }
+
     private void DeepLKey_Changed(object sender, RoutedEventArgs e)
     {
         if (_loading) return;
         _settings.Update(s => s.DeepLApiKey = DeepLKeyBox.Password.Trim());
+    }
+
+    // ---- Font search --------------------------------------------------------------------------
+
+    private void FontFamily_Click(object sender, RoutedEventArgs e)
+    {
+        FontSearchBox.Text = "";
+        var current = PopupFonts.Find(_settings.Current.PopupFontFamily);
+        FontList.SelectedItem = current;
+        FontFamilyPopup.IsOpen = true;
+        // After the popup has its layout: then the list can scroll and the box take the focus.
+        Dispatcher.BeginInvoke(() =>
+        {
+            FontList.ScrollIntoView(current);
+            FontSearchBox.Focus();
+        }, System.Windows.Threading.DispatcherPriority.Input);
+    }
+
+    private void FontSearch_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        FontSearchHint.Visibility = FontSearchBox.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+        CollectionViewSource.GetDefaultView(PopupFonts.All).Refresh();
+        // The best match first: the default is always listed, so skip it once something is typed.
+        var first = FontList.Items.Cast<PopupFonts.Choice>()
+            .FirstOrDefault(c => FontSearchBox.Text.Trim().Length == 0 || c.Value.Length > 0);
+        FontList.SelectedItem = first;
+        if (first is not null) FontList.ScrollIntoView(first);
+    }
+
+    /// <summary>Enter picks the highlighted font, the arrows move through the list, Esc closes.</summary>
+    private void FontSearch_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        switch (e.Key)
+        {
+            case Key.Enter:
+                PickFont(FontList.SelectedItem as PopupFonts.Choice);
+                e.Handled = true;
+                break;
+            case Key.Down or Key.Up when FontList.Items.Count > 0:
+                var index = Math.Clamp(FontList.SelectedIndex + (e.Key == Key.Down ? 1 : -1), 0, FontList.Items.Count - 1);
+                FontList.SelectedIndex = index;
+                FontList.ScrollIntoView(FontList.SelectedItem);
+                e.Handled = true;
+                break;
+            case Key.Escape:
+                FontFamilyPopup.IsOpen = false;
+                e.Handled = true;
+                break;
+        }
+    }
+
+    private void FontList_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter) return;
+        PickFont(FontList.SelectedItem as PopupFonts.Choice);
+        e.Handled = true;
+    }
+
+    private void FontList_MouseUp(object sender, MouseButtonEventArgs e)
+    {
+        // Only a click on a font, not on the scroll bar.
+        if (ItemsControl.ContainerFromElement(FontList, (DependencyObject)e.OriginalSource) is ListBoxItem { Content: PopupFonts.Choice font })
+            PickFont(font);
+    }
+
+    private void PickFont(PopupFonts.Choice? font)
+    {
+        if (font is null) return;
+        FontFamilyPopup.IsOpen = false;
+        ShowFontFamily(font.Value);
+        if (font.Value != _settings.Current.PopupFontFamily) _settings.Update(s => s.PopupFontFamily = font.Value);
+    }
+
+    /// <summary>The button names the font and is written in it.</summary>
+    private void ShowFontFamily(string value)
+    {
+        var font = PopupFonts.Find(value);
+        FontFamilyName.Text = font.Name;
+        FontFamilyName.FontFamily = font.Family ?? PopupFonts.ThemeFamily;
     }
 
     private void Appearance_Changed(object sender, SelectionChangedEventArgs e)
@@ -282,10 +446,24 @@ public partial class SettingsWindow : Window
         _settings.Update(s => s.BackgroundOpacity = percent);
     }
 
-    private void BarColor_Changed(object sender, SelectionChangedEventArgs e)
+    private void BarColor_Click(object sender, RoutedEventArgs e)
     {
-        if (_loading || BarColorCombo.SelectedItem is not LoadingBarColors.Choice choice) return;
-        _settings.Update(s => s.LoadingBarColor = choice.Value);
+        BarColorPicker.Select(_settings.Current.LoadingBarColor);
+        BarColorPopup.IsOpen = true;
+    }
+
+    private void BarColor_Picked(string value)
+    {
+        ShowBarColor(value);
+        if (value != _settings.Current.LoadingBarColor) _settings.Update(s => s.LoadingBarColor = value);
+    }
+
+    /// <summary>The button shows the colour and its name, or its code for the user's own one.</summary>
+    private void ShowBarColor(string value)
+    {
+        if (LoadingBarColors.TryParse(value) is { } color) BarColorSwatch.Background = new SolidColorBrush(color);
+        else BarColorSwatch.SetResourceReference(Border.BackgroundProperty, "AccentFillColorDefaultBrush");
+        BarColorName.Text = LoadingBarColors.Name(value);
     }
 
     private void ColoredIcons_Changed(object sender, RoutedEventArgs e)
@@ -310,6 +488,22 @@ public partial class SettingsWindow : Window
             if (round == _probeRound) service.Probe = result;
         }));
         if (round == _probeRound) ProbeButton.IsEnabled = true;
+    }
+
+    private void DictionaryProbe_Click(object sender, RoutedEventArgs e) => _ = ProbeDictionariesAsync();
+
+    /// <summary>Measures every dictionary again; any answer that is not an error counts.</summary>
+    private async Task ProbeDictionariesAsync()
+    {
+        var round = ++_dictionaryProbeRound;
+        DictionaryProbeButton.IsEnabled = false;
+        foreach (var service in _dictionaryServices) service.Probe = ProbeResult.Waiting;
+        await Task.WhenAll(_dictionaryServices.Select(async service =>
+        {
+            var result = await ServiceProbe.ProbeAsync(_dictionaries.Get(service.Kind));
+            if (round == _dictionaryProbeRound) service.Probe = result;
+        }));
+        if (round == _dictionaryProbeRound) DictionaryProbeButton.IsEnabled = true;
     }
 
     private void HideTray_Changed(object sender, RoutedEventArgs e)

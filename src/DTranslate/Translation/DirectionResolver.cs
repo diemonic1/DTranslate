@@ -34,6 +34,17 @@ public static class DirectionResolver
         return letters > 0 && matching * 2 > letters;
     }
 
+    /// <summary>
+    /// Whether <paramref name="detected"/> may be a misreading of <paramref name="language"/>: a
+    /// different language in the same non-Latin script, as when a single Russian word such as
+    /// «холодильник» is taken for Ukrainian. Latin-script languages are told apart reliably enough.
+    /// </summary>
+    public static bool IsLookalike(string detected, string language)
+    {
+        var script = ScriptOf(Languages.Base(language));
+        return script != Script.Latin && !Languages.Same(detected, language) && ScriptOf(Languages.Base(detected)) == script;
+    }
+
     private enum Script { Latin, Cyrillic, Greek, Arabic, Hebrew, Han, Kana, Hangul, Thai, Devanagari, Other }
 
     private static Script ScriptOf(string code) => code switch

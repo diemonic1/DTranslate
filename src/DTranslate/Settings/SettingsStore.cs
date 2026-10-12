@@ -41,6 +41,42 @@ internal sealed class SettingsStore
 
     public AppSettings Current { get; private set; }
 
+    /// <summary>
+    /// Registry value set once, when the first launch has shown the settings and the note about the
+    /// tray. Not a setting: it is never written again, so deleting it (or setting it to 0) shows
+    /// the first-launch welcome once more.
+    /// </summary>
+    public const string FirstRunValue = "FirstRunCompleted";
+
+    public bool IsFirstRun
+    {
+        get
+        {
+            try
+            {
+                using var key = Registry.CurrentUser.OpenSubKey(_keyPath);
+                return key?.GetValue(FirstRunValue) is not int done || done == 0;
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+            {
+                return false;
+            }
+        }
+    }
+
+    public void MarkFirstRunDone()
+    {
+        try
+        {
+            using var key = Registry.CurrentUser.CreateSubKey(_keyPath);
+            key.SetValue(FirstRunValue, 1, RegistryValueKind.DWord);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            Log.Error("The first launch could not be recorded in the registry", e);
+        }
+    }
+
     /// <summary>Raised after every successful <see cref="Update"/>.</summary>
     public event Action<AppSettings>? Changed;
 

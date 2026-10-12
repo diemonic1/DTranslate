@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.Runtime.InteropServices;
 using DTranslate.Native;
 using DTranslate.Util;
+using DTranslate.Localization;
 
 namespace DTranslate;
 
@@ -120,9 +121,9 @@ internal sealed unsafe class TrayIcon : IDisposable
         var menu = Win32.CreatePopupMenu();
         try
         {
-            Win32.AppendMenu(menu, Win32.MF_STRING, MenuSettings, "Настройки…");
+            Win32.AppendMenu(menu, Win32.MF_STRING, MenuSettings, Loc.T("tray.settings"));
             Win32.AppendMenu(menu, Win32.MF_SEPARATOR, 0, null);
-            Win32.AppendMenu(menu, Win32.MF_STRING, MenuExit, "Выход");
+            Win32.AppendMenu(menu, Win32.MF_STRING, MenuExit, Loc.T("tray.exit"));
             Win32.SetMenuDefaultItem(menu, MenuSettings, 0);
 
             // Required so the menu closes when the user clicks elsewhere.
