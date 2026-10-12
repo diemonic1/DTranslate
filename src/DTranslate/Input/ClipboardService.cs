@@ -46,6 +46,7 @@ internal sealed class ClipboardService
                 return null;
             }
 
+            await WaitUntilFreeAsync();
             var snapshot = Snapshot.Take(_host.Handle);
             if (snapshot is null)
             {
@@ -56,19 +57,23 @@ internal sealed class ClipboardService
             var watch = Stopwatch.StartNew();
             var before = Win32.GetClipboardSequenceNumber();
             string? text = null;
-            if (KeyboardInjector.SendCopy())
+            if (await KeyboardInjector.SendCopyAsync())
             {
-                while (watch.ElapsedMilliseconds < 500)
+                // Games and overlays react on their next frame, so allow them a while.
+                while (watch.ElapsedMilliseconds < 1000)
                 {
                     await Task.Delay(10);
-                    if (Win32.GetClipboardSequenceNumber() == before) continue;
-                    // The owner may still be adding formats; text usually arrives in the same pass.
+                    var changed = Win32.GetClipboardSequenceNumber();
+                    if (changed == before) continue;
+                    await WaitUntilSettledAsync(changed);
                     text = ReadText();
                     if (text is not null) break;
+                    before = Win32.GetClipboardSequenceNumber();
                 }
             }
             Log.Info($"Capture: {(text is null ? "no text" : $"{text.Length} chars")} in {watch.ElapsedMilliseconds} ms");
 
+            await WaitUntilFreeAsync();
             Restore(snapshot);
             return string.IsNullOrWhiteSpace(text) ? null : text;
         }
@@ -87,30 +92,31 @@ internal sealed class ClipboardService
     /// clipboard can be put back without guessing a delay — and without the target ever pasting the
     /// old content because we restored too early.
     /// </remarks>
-    public async Task<bool> PasteAsync(string text, HotkeyGesture trigger)
+    public async Task<PasteResult> PasteAsync(string text, HotkeyGesture trigger)
     {
-        if (_busy) return false;
+        if (_busy) return PasteResult.Failed;
         _busy = true;
         try
         {
-            if (!await KeyboardInjector.WaitForReleaseAsync(trigger)) return false;
+            if (!await KeyboardInjector.WaitForReleaseAsync(trigger)) return PasteResult.Failed;
 
+            await WaitUntilFreeAsync();
             var snapshot = Snapshot.Take(_host.Handle);
-            if (snapshot is null) return false;
+            if (snapshot is null) return PasteResult.Failed;
 
             _pendingText = text;
             _rendered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             if (!OfferDelayed())
             {
                 _pendingText = null;
-                return false;
+                return PasteResult.Failed;
             }
 
             var watch = Stopwatch.StartNew();
-            var sent = KeyboardInjector.SendPaste();
+            var sent = await KeyboardInjector.SendPasteAsync();
             if (sent)
             {
-                await Task.WhenAny(_rendered.Task, Task.Delay(1500));
+                await Task.WhenAny(_rendered.Task, Task.Delay(2000));
                 // Give the target time to finish reading the data it was handed.
                 await Task.Delay(_rendered.Task.IsCompleted ? 150 : 0);
                 var minimum = 300 - (int)watch.ElapsedMilliseconds;
@@ -118,13 +124,68 @@ internal sealed class ClipboardService
             }
             Log.Info($"Paste: rendered={_rendered.Task.IsCompleted} after {watch.ElapsedMilliseconds} ms");
 
+            // The target may still hold the clipboard open while it reads.
+            await WaitUntilFreeAsync();
             _pendingText = null;
+
+            // Nobody asked for the text, so the paste did not happen (the program ignored Ctrl+V,
+            // as games and overlays sometimes do). Leave the text on the clipboard for the user
+            // to paste by hand instead of putting the old content back.
+            if (!_rendered.Task.IsCompleted)
+                return SetText(text) ? PasteResult.LeftOnClipboard : PasteResult.Failed;
+
             Restore(snapshot);
-            return sent;
+            return PasteResult.Pasted;
         }
         finally
         {
             _busy = false;
+        }
+    }
+
+    public enum PasteResult
+    {
+        Pasted,
+        /// <summary>The program did not take the text; it is on the clipboard for Ctrl+V by hand.</summary>
+        LeftOnClipboard,
+        Failed,
+    }
+
+    /// <summary>Waits (up to half a second) until no program has the clipboard open.</summary>
+    private static async Task WaitUntilFreeAsync()
+    {
+        for (var waited = 0; waited < 500 && Win32.GetOpenClipboardWindow() != 0; waited += 10)
+            await Task.Delay(10);
+    }
+
+    /// <summary>
+    /// Waits until the program that just copied has finished with the clipboard: nobody has it
+    /// open and it has not changed for a short while.
+    /// </summary>
+    /// <remarks>
+    /// Copying is often two steps. WPF programs (Fork, for one) first put promises on the clipboard
+    /// and then open it again to fill them in. Opening it ourselves between the steps makes their
+    /// second step fail: WPF retries for about a second on its UI thread — the program hangs — and
+    /// then gives up, so nothing is copied. Reading also asks the copying program for the data,
+    /// which it cannot answer while it is busy retrying.
+    /// </remarks>
+    private static async Task WaitUntilSettledAsync(uint sequence)
+    {
+        var total = Stopwatch.StartNew();
+        var stable = Stopwatch.StartNew();
+        while (total.ElapsedMilliseconds < 1000)
+        {
+            await Task.Delay(10);
+            var current = Win32.GetClipboardSequenceNumber();
+            if (current != sequence || Win32.GetOpenClipboardWindow() != 0)
+            {
+                sequence = current;
+                stable.Restart();
+            }
+            else if (stable.ElapsedMilliseconds >= 50)
+            {
+                return;
+            }
         }
     }
 

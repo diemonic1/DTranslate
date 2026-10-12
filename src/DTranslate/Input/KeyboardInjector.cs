@@ -34,26 +34,58 @@ internal static class KeyboardInjector
 
     public static bool IsDown(int vk) => (Win32.GetAsyncKeyState(vk) & 0x8000) != 0;
 
-    public static bool SendCopy() => SendCtrlChord(Win32.VK_C);
+    public static Task<bool> SendCopyAsync() => SendCtrlChordAsync(Win32.VK_C);
 
-    public static bool SendPaste() => SendCtrlChord(Win32.VK_V);
+    public static Task<bool> SendPasteAsync() => SendCtrlChordAsync(Win32.VK_V);
 
     /// <summary>
-    /// Sends Ctrl+<paramref name="vk"/> as one atomic SendInput batch. Ctrl is pressed and released
-    /// only if the user is not already holding it, so their own key state is left as it was.
+    /// Taps an unassigned key while the user still holds the shortcut's Alt or Win.
     /// </summary>
-    private static unsafe bool SendCtrlChord(ushort vk)
+    /// <remarks>
+    /// Alt pressed and released with nothing in between opens the menu bar or keyboard navigation
+    /// in many programs (GitHub Desktop and other Electron apps, classic menus), which also drops
+    /// the selection. Our own shortcut key never reaches the program, so to the program the Alt
+    /// looks alone. One meaningless key in between makes it an ordinary chord. Win alone opens Start.
+    /// </remarks>
+    public static void MaskModifierRelease(HotkeyGesture trigger)
+    {
+        if ((trigger.Modifiers & (System.Windows.Input.ModifierKeys.Alt | System.Windows.Input.ModifierKeys.Windows)) == 0) return;
+        Send(Key(Win32.VK_UNASSIGNED, up: false), Key(Win32.VK_UNASSIGNED, up: true));
+    }
+
+    /// <summary>
+    /// Sends Ctrl+<paramref name="vk"/> with short pauses between the key events. Ctrl is pressed
+    /// and released only if the user is not already holding it, so their key state stays as it was.
+    /// </summary>
+    /// <remarks>
+    /// Games, the Steam overlay and other programs that poll the keyboard once a frame miss a chord
+    /// that comes as one instant batch: by their next frame every key is already up. Holding each
+    /// key a little longer than a frame works for them and costs ordinary programs about 0.1 s.
+    /// </remarks>
+    private static async Task<bool> SendCtrlChordAsync(ushort vk)
     {
         var ctrlHeld = IsDown(Win32.VK_CONTROL);
-        var inputs = stackalloc Win32.INPUT[4];
-        var count = 0;
-        if (!ctrlHeld) inputs[count++] = Key(Win32.VK_CONTROL, up: false);
-        inputs[count++] = Key(vk, up: false);
-        inputs[count++] = Key(vk, up: true);
-        if (!ctrlHeld) inputs[count++] = Key(Win32.VK_CONTROL, up: true);
+        var sent = true;
+        if (!ctrlHeld)
+        {
+            sent &= Send(Key(Win32.VK_CONTROL, up: false));
+            await Task.Delay(25);
+        }
+        sent &= Send(Key(vk, up: false));
+        await Task.Delay(45);
+        sent &= Send(Key(vk, up: true));
+        if (!ctrlHeld)
+        {
+            await Task.Delay(25);
+            sent &= Send(Key(Win32.VK_CONTROL, up: true));
+        }
+        return sent;
+    }
 
-        var sent = Win32.SendInput((uint)count, inputs, Marshal.SizeOf<Win32.INPUT>());
-        return sent == count;
+    private static unsafe bool Send(params ReadOnlySpan<Win32.INPUT> keys)
+    {
+        fixed (Win32.INPUT* inputs = keys)
+            return Win32.SendInput((uint)keys.Length, inputs, Marshal.SizeOf<Win32.INPUT>()) == keys.Length;
     }
 
     private static Win32.INPUT Key(ushort vk, bool up) => new()

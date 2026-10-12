@@ -47,6 +47,9 @@ public partial class TranslationPopup : Window
     private ContextMenu? _serviceMenu;
     private int _probeRound;
 
+    // Over a fullscreen game the popup is put back on top now and then (see KeepAboveFullScreen).
+    private readonly System.Windows.Threading.DispatcherTimer _keepOnTop = new() { Interval = TimeSpan.FromMilliseconds(250) };
+
     internal TranslationPopup(TranslationService translations, SettingsStore settings,
         Func<nint, string, Task> replace, Func<string, bool> copy)
     {
@@ -70,6 +73,7 @@ public partial class TranslationPopup : Window
             // The translation changes the height; keep the popup clear of the text and on screen.
             if (IsVisible && !_warming && !_userMoved) Reposition();
         };
+        _keepOnTop.Tick += (_, _) => RaiseToTop();
         ApplyAppearance();
         _settings.Changed += _ =>
         {
@@ -163,7 +167,41 @@ public partial class TranslationPopup : Window
             Reposition();
         }
         OutsideInputWatcher.Start(OnMouseDownAnywhere, OnEscape, OnCopy);
+        KeepAboveFullScreen();
         Log.Info($"Popup shown in {watch.ElapsedMilliseconds} ms");
+    }
+
+    /// <summary>
+    /// Fullscreen games often put their own window back on top of the topmost ones (when they
+    /// redraw or regain focus), hiding the popup right after it appeared. While such a window is in
+    /// front, the popup claims the top again a few times a second.
+    /// </summary>
+    /// <remarks>
+    /// This works for borderless fullscreen. A game in exclusive fullscreen owns the screen, and no
+    /// other window can be shown over it at all.
+    /// </remarks>
+    private void KeepAboveFullScreen()
+    {
+        var foreground = Win32.GetForegroundWindow();
+        if (foreground != _hwnd && Win32.IsFullScreen(foreground))
+        {
+            RaiseToTop();
+            _keepOnTop.Start();
+        }
+        else
+        {
+            _keepOnTop.Stop();
+        }
+    }
+
+    private void RaiseToTop()
+    {
+        if (!IsVisible)
+        {
+            _keepOnTop.Stop();
+            return;
+        }
+        Win32.SetWindowPos(_hwnd, Win32.HWND_TOPMOST, 0, 0, 0, 0, Win32.SWP_NOMOVE | Win32.SWP_NOSIZE | Win32.SWP_NOACTIVATE);
     }
 
     /// <summary>
@@ -265,6 +303,7 @@ public partial class TranslationPopup : Window
         if (!IsVisible) return;
         _pending?.Cancel();
         OutsideInputWatcher.Stop();
+        _keepOnTop.Stop();
         SetPinned(false);
         ResultBox.ClearSelection();
         if (_serviceMenu is not null) _serviceMenu.IsOpen = false;

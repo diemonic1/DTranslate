@@ -47,6 +47,8 @@ internal static unsafe partial class Win32
     public const ushort VK_RMENU = 0xA5;
     public const ushort VK_C = 0x43;
     public const ushort VK_V = 0x56;
+    /// <summary>Unassigned virtual key: pressing it does nothing anywhere.</summary>
+    public const ushort VK_UNASSIGNED = 0xE8;
 
     public const uint INPUT_KEYBOARD = 1;
     public const uint KEYEVENTF_KEYUP = 0x0002;
@@ -134,6 +136,10 @@ internal static unsafe partial class Win32
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool IsClipboardFormatAvailable(uint format);
+
+    /// <summary>The window that has the clipboard open right now, or 0.</summary>
+    [LibraryImport("user32.dll")]
+    public static partial nint GetOpenClipboardWindow();
 
     [LibraryImport("user32.dll", EntryPoint = "RegisterClipboardFormatW", StringMarshalling = StringMarshalling.Utf16)]
     public static partial uint RegisterClipboardFormat(string lpszFormat);
@@ -248,6 +254,16 @@ internal static unsafe partial class Win32
 
     public const uint MONITOR_DEFAULTTONEAREST = 2;
 
+    /// <summary>True when <paramref name="hwnd"/> covers its whole monitor, as a fullscreen game does.</summary>
+    public static bool IsFullScreen(nint hwnd)
+    {
+        if (hwnd == 0 || !GetWindowRect(hwnd, out var window)) return false;
+        var info = new MONITORINFO { cbSize = Marshal.SizeOf<MONITORINFO>() };
+        if (!GetMonitorInfo(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), ref info)) return false;
+        var screen = info.rcMonitor;
+        return window.Left <= screen.Left && window.Top <= screen.Top && window.Right >= screen.Right && window.Bottom >= screen.Bottom;
+    }
+
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool GetCursorPos(out POINT lpPoint);
@@ -269,6 +285,7 @@ internal static unsafe partial class Win32
     public static readonly nint HWND_TOPMOST = -1;
     public static readonly nint HWND_NOTOPMOST = -2;
     public const uint SWP_NOSIZE = 0x0001;
+    public const uint SWP_NOMOVE = 0x0002;
     public const uint SWP_NOZORDER = 0x0004;
     public const uint SWP_NOACTIVATE = 0x0010;
 

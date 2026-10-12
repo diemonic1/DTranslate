@@ -34,6 +34,8 @@ internal sealed class Actions
 
     public async void Run(HotkeyAction action, HotkeyGesture trigger)
     {
+        // At once, while the user still holds the keys: a lone Alt release would open menus.
+        KeyboardInjector.MaskModifierRelease(trigger);
         // One shortcut at a time: they all go through the clipboard.
         if (_running) return;
         _running = true;
@@ -178,6 +180,15 @@ internal sealed class Actions
             }
             await Task.Delay(30); // let the target restore its caret and selection
         }
-        return await _clipboard.PasteAsync(text, trigger);
+        switch (await _clipboard.PasteAsync(text, trigger))
+        {
+            case ClipboardService.PasteResult.Pasted:
+                return true;
+            case ClipboardService.PasteResult.LeftOnClipboard:
+                Report("DTranslate", "Программа не приняла вставку. Текст скопирован в буфер обмена — вставьте его через Ctrl+V.");
+                return false;
+            default:
+                return false;
+        }
     }
 }
