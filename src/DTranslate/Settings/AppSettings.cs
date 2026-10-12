@@ -47,8 +47,15 @@ public sealed class AppSettings
 
     public PopupPlacement PopupPlacement { get; set; } = PopupPlacement.AboveText;
 
-    /// <summary>Opacity of the windows' background, 1–100 %. Text and controls always stay opaque.</summary>
+    /// <summary>Opacity of the windows' background, 60–100 %. Text and controls always stay opaque.</summary>
     public int BackgroundOpacity { get; set; } = 100;
+
+    public const int MinBackgroundOpacity = 60;
+
+    public static int ClampOpacity(int percent) => Math.Clamp(percent, MinBackgroundOpacity, 100);
+
+    /// <summary>Colour of the loading bar, "#RRGGBB"; empty means the system accent colour.</summary>
+    public string LoadingBarColor { get; set; } = "";
 
     /// <summary>Translator logos in colour instead of single-colour.</summary>
     public bool ColoredServiceIcons { get; set; }

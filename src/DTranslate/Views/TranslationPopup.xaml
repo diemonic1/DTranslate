@@ -24,8 +24,8 @@
     <Window.Resources>
         <!-- Icon-only toolbar buttons: same size, same colour, tooltip shown at once. -->
         <Style x:Key="IconButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-            <Setter Property="Width" Value="34" />
-            <Setter Property="Height" Value="30" />
+            <Setter Property="Width" Value="24" />
+            <Setter Property="Height" Value="22" />
             <Setter Property="Padding" Value="0" />
             <Setter Property="Margin" Value="2,0,0,0" />
             <Setter Property="Background" Value="Transparent" />
@@ -43,9 +43,18 @@
                            Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
             </StackPanel>
         </DataTemplate>
+        <!-- A thin vertical line between groups of buttons. -->
+        <Style x:Key="ToolbarSeparator" TargetType="Rectangle">
+            <Setter Property="Width" Value="1" />
+            <Setter Property="Height" Value="12" />
+            <Setter Property="Margin" Value="5,0,3,0" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Fill" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+            <Setter Property="Opacity" Value="0.35" />
+        </Style>
         <Style x:Key="Glyph" TargetType="TextBlock">
             <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets" />
-            <Setter Property="FontSize" Value="16" />
+            <Setter Property="FontSize" Value="11" />
             <Setter Property="HorizontalAlignment" Value="Center" />
             <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
@@ -62,7 +71,7 @@
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
 
-            <!-- Header: drag handle with the direction, then copy, replace, translator, pin. -->
+            <!-- Header: drag handle with the direction, then copy and replace | translator | settings | pin. -->
             <DockPanel x:Name="Header" Grid.Row="0" Background="Transparent" Margin="0,0,0,6"
                        MouseLeftButtonDown="Header_MouseLeftButtonDown">
                 <StackPanel x:Name="ActionsPanel" DockPanel.Dock="Right" Orientation="Horizontal">
@@ -74,14 +83,26 @@
                             AutomationProperties.Name="Заменить" ToolTip="Заменить выделенный текст переводом">
                         <TextBlock Style="{StaticResource Glyph}" Text="&#xE8AB;" />
                     </Button>
+                    <Rectangle Style="{StaticResource ToolbarSeparator}" />
                     <Button x:Name="TranslatorButton" Style="{StaticResource IconButton}" Click="Translator_Click"
                             AutomationProperties.Name="Переключить переводчик">
                         <!-- The current service's logo; a click opens the menu of services. -->
-                        <views:ServiceIcon x:Name="TranslatorIcon" Width="17" Height="17" />
+                        <views:ServiceIcon x:Name="TranslatorIcon" Width="11" Height="11" />
                     </Button>
+                    <Rectangle Style="{StaticResource ToolbarSeparator}" />
+                    <Button x:Name="SettingsButton" Style="{StaticResource IconButton}" Click="Settings_Click"
+                            AutomationProperties.Name="Настройки" ToolTip="Настройки DTranslate">
+                        <TextBlock Style="{StaticResource Glyph}" Text="&#xE713;" />
+                    </Button>
+                    <Rectangle Style="{StaticResource ToolbarSeparator}" />
                     <Button x:Name="PinButton" Style="{StaticResource IconButton}" Click="Pin_Click"
                             AutomationProperties.Name="Закрепить" ToolTip="Закрепить поверх всех окон">
-                        <TextBlock x:Name="PinGlyph" Style="{StaticResource Glyph}" Text="&#xE718;" />
+                        <!-- Pinned: the filled pin under the outline one. The filled glyph alone has
+                             no needle. -->
+                        <Grid>
+                            <TextBlock x:Name="PinFill" Style="{StaticResource Glyph}" Text="&#xE841;" Visibility="Hidden" />
+                            <TextBlock Style="{StaticResource Glyph}" Text="&#xE718;" />
+                        </Grid>
                     </Button>
                 </StackPanel>
                 <TextBlock x:Name="DirectionText" VerticalAlignment="Center" Margin="2,0,12,0"
@@ -89,7 +110,10 @@
                            Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
             </DockPanel>
 
+            <!-- As wide as the header, i.e. the window as it is: the indeterminate animation keeps
+                 asking for more room, and the window, sized to its content, would grow with it. -->
             <ProgressBar x:Name="Progress" Grid.Row="1" IsIndeterminate="True" Height="3" Margin="0,0,0,6"
+                         Width="{Binding ActualWidth, ElementName=Header}" HorizontalAlignment="Left"
                          Visibility="Collapsed" />
 
             <!-- Plain text: selectable with the mouse and Ctrl+C, but not an input field. -->

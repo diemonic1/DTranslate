@@ -61,6 +61,21 @@ public partial class LoadingBar : Window
         Win32.SetWindowPos(_hwnd, 0, -32000, -32000, 0, 0, Win32.SWP_NOSIZE | Win32.SWP_NOZORDER | Win32.SWP_NOACTIVATE);
     }
 
+    /// <summary>Sets the moving segment's colour: "#RRGGBB", or empty for the system accent.</summary>
+    public void SetColor(string color)
+    {
+        if (LoadingBarColors.TryParse(color) is { } parsed)
+        {
+            var brush = new SolidColorBrush(parsed);
+            brush.Freeze();
+            SegmentBar.Background = brush;
+        }
+        else
+        {
+            SegmentBar.SetResourceReference(System.Windows.Controls.Border.BackgroundProperty, "AccentFillColorDefaultBrush");
+        }
+    }
+
     private void FollowCursor()
     {
         if (_hwnd == 0 || !Win32.GetCursorPos(out var cursor)) return;

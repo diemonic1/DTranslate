@@ -44,7 +44,7 @@ public partial class App : Application
         }
 
         _settings = new SettingsStore();
-        if (e.Args.Contains("--log", StringComparer.OrdinalIgnoreCase)) Log.Enable(_settings.Directory);
+        if (e.Args.Contains("--log", StringComparer.OrdinalIgnoreCase)) Log.Enable(SettingsStore.LogDirectory);
         // A tray app has no window to show a crash in; log it and keep running.
         DispatcherUnhandledException += (_, args) =>
         {
@@ -68,8 +68,9 @@ public partial class App : Application
 
         var clipboard = new ClipboardService(_host);
         var actions = actionsRef = new Actions(clipboard, _translations, _settings, _tray);
-        _popup = new TranslationPopup(_translations, _settings, actions.ReplaceFromPopupAsync, actions.Copy);
+        _popup = new TranslationPopup(_translations, _settings, actions.ReplaceFromPopupAsync, actions.Copy, OpenSettings);
         _loading = new LoadingBar();
+        _loading.SetColor(_settings.Current.LoadingBarColor);
         actions.AttachViews(_popup, _loading);
 
         _hotkeys = new HotkeyService(_host);
@@ -115,6 +116,7 @@ public partial class App : Application
         ApplyHotkeys();
         ApplyTheme(settings.Theme);
         ServiceIcon.Colored = settings.ColoredServiceIcons;
+        _loading.SetColor(settings.LoadingBarColor);
         if (settings.HideTrayIcon) _tray.Hide();
         else _tray.Show();
     }

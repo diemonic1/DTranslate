@@ -11,7 +11,8 @@
         <Border.Clip>
             <RectangleGeometry Rect="0,0,44,5" RadiusX="2.5" RadiusY="2.5" />
         </Border.Clip>
-        <Border Width="14" HorizontalAlignment="Left" CornerRadius="2.5"
+        <!-- Its colour is a setting; the system accent by default (see SetColor). -->
+        <Border x:Name="SegmentBar" Width="14" HorizontalAlignment="Left" CornerRadius="2.5"
                 Background="{DynamicResource AccentFillColorDefaultBrush}">
             <Border.RenderTransform>
                 <TranslateTransform x:Name="Segment" X="-14" />

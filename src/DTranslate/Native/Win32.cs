@@ -254,6 +254,14 @@ internal static unsafe partial class Win32
 
     public const uint MONITOR_DEFAULTTONEAREST = 2;
 
+    /// <summary>
+    /// The z-order band of a window (undocumented, but readable for any window): 1 is the ordinary
+    /// desktop band, 2 the UIAccess band above it.
+    /// </summary>
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool GetWindowBand(nint hwnd, out uint band);
+
     /// <summary>True when <paramref name="hwnd"/> covers its whole monitor, as a fullscreen game does.</summary>
     public static bool IsFullScreen(nint hwnd)
     {
@@ -369,7 +377,9 @@ internal static unsafe partial class Win32
     public const int DWMWCP_ROUND = 2;
     public const int DWMWA_SYSTEMBACKDROP_TYPE = 38;
     public const int DWMSBT_NONE = 1;
-    public const int DWMSBT_MAINWINDOW = 2; // Mica
+    public const int DWMWA_BORDER_COLOR = 34;
+    public const int DWMWA_CAPTION_COLOR = 35;
+    public const int DWMWA_TEXT_COLOR = 36;
     public const int WM_SETTINGCHANGE = 0x001A;
     public const int WM_THEMECHANGED = 0x031A;
     public const int WM_DWMCOLORIZATIONCOLORCHANGED = 0x0320;

@@ -66,10 +66,8 @@
     </Window.Resources>
 
     <Grid>
-        <!-- The background on its own layer, shown when «Непрозрачность фона» is below 100 %
-             (at 100 % the window keeps the theme's Mica). -->
-        <Border x:Name="BackgroundLayer" Background="{DynamicResource SolidBackgroundFillColorBaseBrush}"
-                Visibility="Collapsed" />
+        <!-- The background on its own layer: its opacity is the «Непрозрачность фона» setting. -->
+        <Border x:Name="BackgroundLayer" Background="{DynamicResource SolidBackgroundFillColorBaseBrush}" />
 
         <Grid Margin="24,6,24,20">
             <Grid.ColumnDefinitions>
@@ -196,6 +194,7 @@
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
 
                         <TextBlock Style="{StaticResource Label}" Text="Тема" />
@@ -226,12 +225,33 @@
                         <DockPanel Grid.Row="4" Grid.Column="1" Margin="0,14,0,0">
                             <TextBlock x:Name="OpacityText" DockPanel.Dock="Right" Width="44" TextAlignment="Right"
                                        VerticalAlignment="Center" />
-                            <Slider x:Name="OpacitySlider" Minimum="1" Maximum="100" SmallChange="1" LargeChange="10"
+                            <Slider x:Name="OpacitySlider" Minimum="60" Maximum="100" SmallChange="1" LargeChange="10"
                                     IsSnapToTickEnabled="True" TickFrequency="1" VerticalAlignment="Center"
                                     ValueChanged="Opacity_Changed" />
                         </DockPanel>
 
-                        <CheckBox x:Name="ColoredIconsCheck" Grid.Row="5" Grid.ColumnSpan="2" Margin="0,14,0,0"
+                        <TextBlock Grid.Row="5" Style="{StaticResource Label}" Margin="0,14,16,0"
+                                   Text="Цвет полоски загрузки" />
+                        <ComboBox x:Name="BarColorCombo" Grid.Row="5" Grid.Column="1" Margin="0,14,0,0"
+                                  SelectionChanged="BarColor_Changed">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Orientation="Horizontal">
+                                        <Border x:Name="Swatch" Width="22" Height="5" CornerRadius="2.5" Margin="0,0,10,0"
+                                                VerticalAlignment="Center" Background="{Binding Swatch}" />
+                                        <TextBlock Text="{Binding Name}" />
+                                    </StackPanel>
+                                    <DataTemplate.Triggers>
+                                        <DataTrigger Binding="{Binding Swatch}" Value="{x:Null}">
+                                            <Setter TargetName="Swatch" Property="Background"
+                                                    Value="{DynamicResource AccentFillColorDefaultBrush}" />
+                                        </DataTrigger>
+                                    </DataTemplate.Triggers>
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+
+                        <CheckBox x:Name="ColoredIconsCheck" Grid.Row="6" Grid.ColumnSpan="2" Margin="0,14,0,0"
                                   Content="Цветные значки переводчиков"
                                   Checked="ColoredIcons_Changed" Unchecked="ColoredIcons_Changed" />
                     </Grid>
@@ -241,6 +261,8 @@
 
             <DockPanel Grid.Row="1" Grid.ColumnSpan="3" Margin="0,20,0,0">
                 <Button Content="Выйти из программы" DockPanel.Dock="Left" Padding="16,6" Click="Exit_Click" />
+                <TextBlock x:Name="VersionText" DockPanel.Dock="Left" Style="{StaticResource Hint}"
+                           Margin="16,0,0,0" VerticalAlignment="Center" />
                 <Button Content="Закрыть" HorizontalAlignment="Right" Padding="20,6"
                         IsCancel="True" Click="Close_Click" />
             </DockPanel>

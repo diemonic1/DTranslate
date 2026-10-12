@@ -57,14 +57,26 @@ internal sealed class ClipboardService
             var watch = Stopwatch.StartNew();
             var before = Win32.GetClipboardSequenceNumber();
             string? text = null;
-            if (await KeyboardInjector.SendCopyAsync())
+            // A fullscreen game (or the Steam overlay in it) may miss the keys now and then.
+            var game = Win32.IsFullScreen(Win32.GetForegroundWindow());
+            var retried = false;
+            if (await KeyboardInjector.SendCopyAsync(slow: game))
             {
                 // Games and overlays react on their next frame, so allow them a while.
-                while (watch.ElapsedMilliseconds < 1000)
+                while (watch.ElapsedMilliseconds < 1200)
                 {
                     await Task.Delay(10);
                     var changed = Win32.GetClipboardSequenceNumber();
-                    if (changed == before) continue;
+                    if (changed == before)
+                    {
+                        if (game && !retried && watch.ElapsedMilliseconds > 600)
+                        {
+                            retried = true;
+                            Log.Info("Capture: nothing copied yet, pressing Ctrl+C again");
+                            await KeyboardInjector.SendCopyAsync(slow: true);
+                        }
+                        continue;
+                    }
                     await WaitUntilSettledAsync(changed);
                     text = ReadText();
                     if (text is not null) break;
@@ -113,7 +125,7 @@ internal sealed class ClipboardService
             }
 
             var watch = Stopwatch.StartNew();
-            var sent = await KeyboardInjector.SendPasteAsync();
+            var sent = await KeyboardInjector.SendPasteAsync(slow: Win32.IsFullScreen(Win32.GetForegroundWindow()));
             if (sent)
             {
                 await Task.WhenAny(_rendered.Task, Task.Delay(2000));

@@ -18,6 +18,9 @@ internal sealed class Actions
     private LoadingBar? _loading;
     private bool _running;
 
+    /// <summary>Layout fixes of longer texts show the loading bar.</summary>
+    private const int LongLayoutText = 10;
+
     public Actions(ClipboardService clipboard, TranslationService translations, Settings.SettingsStore settings, TrayIcon tray)
     {
         _clipboard = clipboard;
@@ -135,8 +138,18 @@ internal sealed class Actions
         if (text is null) return;
 
         var conversion = LayoutConverter.Convert(text);
-        if (await PasteIntoAsync(source, conversion.Text, trigger))
-            SystemLayout.SwitchTo(source, conversion.Direction);
+        // Pasting a long text back takes a noticeable moment; show that something is happening.
+        var showProgress = text.Length > LongLayoutText;
+        if (showProgress) _loading?.Start();
+        try
+        {
+            if (await PasteIntoAsync(source, conversion.Text, trigger))
+                SystemLayout.SwitchTo(source, conversion.Direction);
+        }
+        finally
+        {
+            if (showProgress) _loading?.Stop();
+        }
     }
 
     /// <summary>Used by the popup's «Заменить» button.</summary>

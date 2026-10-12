@@ -16,32 +16,50 @@ namespace DTranslate.Native;
 /// "blur behind" with an empty blur region turns on the per-pixel blending without any blur.
 /// The Fluent theme's (opaque) Mica backdrop is turned off, and because the theme sets it again
 /// whenever the theme changes, this is reapplied after that.
+/// A window with a title bar keeps the DWM frame out of its client area: extended over the whole
+/// window, the frame would make the title bar see-through as well.
 /// </remarks>
 internal static class WindowBackdrop
 {
-    /// <param name="seeThrough">True: no backdrop, see-through client area. False: back to the Fluent theme's Mica.</param>
-    public static void Apply(Window window, bool seeThrough)
+    /// <param name="frameOverClient">
+    /// True for a window without a title bar (the popup); false keeps the title bar opaque.
+    /// </param>
+    public static void Apply(Window window, bool frameOverClient)
     {
         var hwnd = new WindowInteropHelper(window).Handle;
         if (hwnd == 0 || HwndSource.FromHwnd(hwnd)?.CompositionTarget is not { } target) return;
-        if (seeThrough)
-        {
-            target.BackgroundColor = Colors.Transparent;
-            var margins = new Win32.MARGINS { Left = -1, Right = -1, Top = -1, Bottom = -1 };
-            Win32.DwmExtendFrameIntoClientArea(hwnd, ref margins);
-        }
-        var region = seeThrough ? Win32.CreateRectRgn(0, 0, -1, -1) : 0;
-        var blur = new Win32.DWM_BLURBEHIND
-        {
-            dwFlags = Win32.DWM_BB_ENABLE | (seeThrough ? Win32.DWM_BB_BLURREGION : 0),
-            fEnable = seeThrough ? 1 : 0,
-            hRgnBlur = region,
-        };
+        target.BackgroundColor = Colors.Transparent;
+        var extent = frameOverClient ? -1 : 0;
+        var margins = new Win32.MARGINS { Left = extent, Right = extent, Top = extent, Bottom = extent };
+        Win32.DwmExtendFrameIntoClientArea(hwnd, ref margins);
+
+        var region = Win32.CreateRectRgn(0, 0, -1, -1);
+        var blur = new Win32.DWM_BLURBEHIND { dwFlags = Win32.DWM_BB_ENABLE | Win32.DWM_BB_BLURREGION, fEnable = 1, hRgnBlur = region };
         Win32.DwmEnableBlurBehindWindow(hwnd, ref blur);
-        if (region != 0) Win32.DeleteObject(region);
-        var type = seeThrough ? Win32.DWMSBT_NONE : Win32.DWMSBT_MAINWINDOW;
+        Win32.DeleteObject(region);
+
+        var type = Win32.DWMSBT_NONE;
         Win32.DwmSetWindowAttribute(hwnd, Win32.DWMWA_SYSTEMBACKDROP_TYPE, ref type, sizeof(int));
     }
+
+    /// <summary>
+    /// Paints the title bar (and the border) in <paramref name="background"/> with
+    /// <paramref name="text"/> for the title, always opaque, whatever the window's own opacity.
+    /// Windows 11 only; older versions keep their usual title bar.
+    /// </summary>
+    public static void SetTitleBarColors(Window window, Color background, Color text)
+    {
+        var hwnd = new WindowInteropHelper(window).Handle;
+        if (hwnd == 0) return;
+        var caption = ToColorRef(background);
+        var title = ToColorRef(text);
+        Win32.DwmSetWindowAttribute(hwnd, Win32.DWMWA_CAPTION_COLOR, ref caption, sizeof(int));
+        Win32.DwmSetWindowAttribute(hwnd, Win32.DWMWA_BORDER_COLOR, ref caption, sizeof(int));
+        Win32.DwmSetWindowAttribute(hwnd, Win32.DWMWA_TEXT_COLOR, ref title, sizeof(int));
+    }
+
+    /// <summary>COLORREF is 0x00BBGGRR.</summary>
+    private static int ToColorRef(Color color) => color.R | (color.G << 8) | (color.B << 16);
 
     /// <summary>Calls <paramref name="reapply"/> after the system theme or colours change.</summary>
     public static void OnThemeChanged(Window window, Action reapply)

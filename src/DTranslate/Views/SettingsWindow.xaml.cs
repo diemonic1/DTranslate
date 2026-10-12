@@ -6,6 +6,7 @@ using DTranslate.Input;
 using DTranslate.Native;
 using DTranslate.Settings;
 using DTranslate.Translation;
+using DTranslate.Util;
 
 namespace DTranslate.Views;
 
@@ -46,7 +47,9 @@ public partial class SettingsWindow : Window
             box.PreviewKeyDown += HotkeyBox_PreviewKeyDown;
         }
 
+        VersionText.Text = $"Версия {AppVersion.Current}";
         TranslatorCombo.ItemsSource = _services;
+        BarColorCombo.ItemsSource = LoadingBarColors.All;
         MainLanguageCombo.ItemsSource = Languages.Selectable;
         AlternateLanguageCombo.ItemsSource = Languages.Selectable;
         FontSizeCombo.ItemsSource = FontSizes;
@@ -91,7 +94,9 @@ public partial class SettingsWindow : Window
         PlacementCombo.SelectedIndex = (int)s.PopupPlacement;
         HideTrayCheck.IsChecked = s.HideTrayIcon;
         ColoredIconsCheck.IsChecked = s.ColoredServiceIcons;
-        OpacitySlider.Value = Math.Clamp(s.BackgroundOpacity, 1, 100);
+        BarColorCombo.SelectedItem = LoadingBarColors.All.FirstOrDefault(c =>
+            string.Equals(c.Value, s.LoadingBarColor, StringComparison.OrdinalIgnoreCase)) ?? LoadingBarColors.All[0];
+        OpacitySlider.Value = AppSettings.ClampOpacity(s.BackgroundOpacity);
         OpacityText.Text = $"{(int)OpacitySlider.Value} %";
         _loading = false;
 
@@ -106,27 +111,19 @@ public partial class SettingsWindow : Window
         Dispatcher.BeginInvoke(ApplyBackground);
     }
 
-    private bool _seeThrough;
-
-    /// <summary>Below 100 % a see-through solid background; at 100 % the theme's own Mica, as before.</summary>
+    /// <summary>
+    /// The window's own solid background at the chosen opacity (fully opaque at 100 %); the title
+    /// bar stays opaque. Always this way rather than switching back to the theme's Mica at 100 %:
+    /// switching back left a black window.
+    /// </summary>
     private void ApplyBackground()
     {
-        var opacity = Math.Clamp(_settings.Current.BackgroundOpacity, 1, 100) / 100.0;
-        if (opacity < 1)
-        {
-            Background = Brushes.Transparent;
-            BackgroundLayer.Opacity = opacity;
-            BackgroundLayer.Visibility = Visibility.Visible;
-            WindowBackdrop.Apply(this, seeThrough: true);
-            _seeThrough = true;
-        }
-        else if (_seeThrough)
-        {
-            ClearValue(BackgroundProperty);
-            BackgroundLayer.Visibility = Visibility.Collapsed;
-            WindowBackdrop.Apply(this, seeThrough: false);
-            _seeThrough = false;
-        }
+        Background = Brushes.Transparent;
+        BackgroundLayer.Opacity = AppSettings.ClampOpacity(_settings.Current.BackgroundOpacity) / 100.0;
+        WindowBackdrop.Apply(this, frameOverClient: false);
+        // The title bar in the window's background colour, but always opaque.
+        if (BackgroundLayer.Background is SolidColorBrush background && TryFindResource("TextFillColorPrimaryBrush") is SolidColorBrush text)
+            WindowBackdrop.SetTitleBarColors(this, background.Color, text.Color);
     }
 
     private static string Display(string gesture) =>
@@ -283,6 +280,12 @@ public partial class SettingsWindow : Window
         OpacityText.Text = $"{percent} %";
         if (_loading || percent == _settings.Current.BackgroundOpacity) return;
         _settings.Update(s => s.BackgroundOpacity = percent);
+    }
+
+    private void BarColor_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loading || BarColorCombo.SelectedItem is not LoadingBarColors.Choice choice) return;
+        _settings.Update(s => s.LoadingBarColor = choice.Value);
     }
 
     private void ColoredIcons_Changed(object sender, RoutedEventArgs e)

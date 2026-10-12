@@ -34,9 +34,10 @@ internal static class KeyboardInjector
 
     public static bool IsDown(int vk) => (Win32.GetAsyncKeyState(vk) & 0x8000) != 0;
 
-    public static Task<bool> SendCopyAsync() => SendCtrlChordAsync(Win32.VK_C);
+    /// <param name="slow">Hold the keys longer, for a fullscreen game that may run at a low frame rate.</param>
+    public static Task<bool> SendCopyAsync(bool slow = false) => SendCtrlChordAsync(Win32.VK_C, slow);
 
-    public static Task<bool> SendPasteAsync() => SendCtrlChordAsync(Win32.VK_V);
+    public static Task<bool> SendPasteAsync(bool slow = false) => SendCtrlChordAsync(Win32.VK_V, slow);
 
     /// <summary>
     /// Taps an unassigned key while the user still holds the shortcut's Alt or Win.
@@ -62,21 +63,23 @@ internal static class KeyboardInjector
     /// that comes as one instant batch: by their next frame every key is already up. Holding each
     /// key a little longer than a frame works for them and costs ordinary programs about 0.1 s.
     /// </remarks>
-    private static async Task<bool> SendCtrlChordAsync(ushort vk)
+    private static async Task<bool> SendCtrlChordAsync(ushort vk, bool slow)
     {
+        var gap = slow ? 40 : 25;
+        var hold = slow ? 80 : 45;
         var ctrlHeld = IsDown(Win32.VK_CONTROL);
         var sent = true;
         if (!ctrlHeld)
         {
             sent &= Send(Key(Win32.VK_CONTROL, up: false));
-            await Task.Delay(25);
+            await Task.Delay(gap);
         }
         sent &= Send(Key(vk, up: false));
-        await Task.Delay(45);
+        await Task.Delay(hold);
         sent &= Send(Key(vk, up: true));
         if (!ctrlHeld)
         {
-            await Task.Delay(25);
+            await Task.Delay(gap);
             sent &= Send(Key(Win32.VK_CONTROL, up: true));
         }
         return sent;

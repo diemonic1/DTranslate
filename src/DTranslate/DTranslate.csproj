@@ -9,7 +9,6 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <AssemblyName>DTranslate</AssemblyName>
     <RootNamespace>DTranslate</RootNamespace>
-    <Version>1.0.0</Version>
     <Product>DTranslate</Product>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>

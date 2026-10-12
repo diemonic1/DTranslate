@@ -26,6 +26,7 @@ public partial class TranslationPopup : Window
     private readonly SettingsStore _settings;
     private readonly Func<nint, string, Task> _replace;
     private readonly Func<string, bool> _copy;
+    private readonly Action _openSettings;
 
     private nint _hwnd;
     private nint _sourceWindow;
@@ -51,8 +52,9 @@ public partial class TranslationPopup : Window
     private readonly System.Windows.Threading.DispatcherTimer _keepOnTop = new() { Interval = TimeSpan.FromMilliseconds(250) };
 
     internal TranslationPopup(TranslationService translations, SettingsStore settings,
-        Func<nint, string, Task> replace, Func<string, bool> copy)
+        Func<nint, string, Task> replace, Func<string, bool> copy, Action openSettings)
     {
+        _openSettings = openSettings;
         _translations = translations;
         _settings = settings;
         _replace = replace;
@@ -65,8 +67,8 @@ public partial class TranslationPopup : Window
             var round = Win32.DWMWCP_ROUND;
             Win32.DwmSetWindowAttribute(_hwnd, Win32.DWMWA_WINDOW_CORNER_PREFERENCE, ref round, sizeof(int));
             Win32.AddExStyle(_hwnd, Win32.WS_EX_NOACTIVATE | Win32.WS_EX_TOOLWINDOW);
-            WindowBackdrop.Apply(this, seeThrough: true);
-            WindowBackdrop.OnThemeChanged(this, () => WindowBackdrop.Apply(this, seeThrough: true));
+            WindowBackdrop.Apply(this, frameOverClient: true);
+            WindowBackdrop.OnThemeChanged(this, () => WindowBackdrop.Apply(this, frameOverClient: true));
         };
         SizeChanged += (_, _) =>
         {
@@ -79,7 +81,7 @@ public partial class TranslationPopup : Window
         {
             ApplyAppearance();
             // A theme change puts the Fluent backdrop back; this runs after it.
-            Dispatcher.BeginInvoke(() => WindowBackdrop.Apply(this, seeThrough: true));
+            Dispatcher.BeginInvoke(() => WindowBackdrop.Apply(this, frameOverClient: true));
         };
     }
 
@@ -168,7 +170,8 @@ public partial class TranslationPopup : Window
         }
         OutsideInputWatcher.Start(OnMouseDownAnywhere, OnEscape, OnCopy);
         KeepAboveFullScreen();
-        Log.Info($"Popup shown in {watch.ElapsedMilliseconds} ms");
+        Win32.GetWindowBand(_hwnd, out var band);
+        Log.Info($"Popup shown in {watch.ElapsedMilliseconds} ms, z-order band {band}");
     }
 
     /// <summary>
@@ -314,7 +317,7 @@ public partial class TranslationPopup : Window
     private void ApplyAppearance()
     {
         ResultBox.FontSize = Math.Clamp(_settings.Current.PopupFontSize, 10, 32);
-        BackgroundLayer.Opacity = Math.Clamp(_settings.Current.BackgroundOpacity, 1, 100) / 100.0;
+        BackgroundLayer.Opacity = AppSettings.ClampOpacity(_settings.Current.BackgroundOpacity) / 100.0;
     }
 
     // ---- Buttons ----------------------------------------------------------------------------
@@ -385,10 +388,17 @@ public partial class TranslationPopup : Window
 
     private void Pin_Click(object sender, RoutedEventArgs e) => SetPinned(!_pinned);
 
+    /// <summary>Opens the settings; an unpinned popup closes, as it would on a click elsewhere.</summary>
+    private void Settings_Click(object sender, RoutedEventArgs e)
+    {
+        if (!_pinned) HidePopup();
+        _openSettings();
+    }
+
     private void SetPinned(bool pinned)
     {
         _pinned = pinned;
-        PinGlyph.Text = pinned ? "\uE841" : "\uE718"; // PinFill / Pin
+        PinFill.Visibility = pinned ? Visibility.Visible : Visibility.Hidden;
         PinButton.ToolTip = pinned ? "Открепить (окно снова будет закрываться при щелчке снаружи)" : "Закрепить поверх всех окон";
     }
 
