@@ -111,7 +111,7 @@ public partial class TranslationPopup : Window
     /// Shows and hides the window once off-screen at startup, so the rendering pipeline and the
     /// XAML are initialized before the first real use.
     /// </summary>
-    public void Prewarm()
+    public async Task PrewarmAsync()
     {
         _warming = true;
         Left = -32000;
@@ -120,6 +120,7 @@ public partial class TranslationPopup : Window
         ShowTranslator();
         Show();
         UpdateLayout();
+        await WindowWarmup.FirstFrameAsync(this);
         Hide();
         _warming = false;
     }

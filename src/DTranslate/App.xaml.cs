@@ -59,10 +59,13 @@ public partial class App : Application
         ServiceIcon.Colored = _settings.Current.ColoredServiceIcons;
 
         _host = new HostWindow();
+        // The autorun launcher may start the exe hidden (SW_HIDE). Windows applies that to the first
+        // ShowWindow of the process, which would otherwise be the popup's warm-up below: it would
+        // stay hidden and never render. Spend it on the host window, which is never shown anyway.
+        Win32.ShowWindow(_host.Handle, Win32.SW_HIDE);
         _tray = new TrayIcon(_host);
         _tray.SettingsRequested += OpenSettings;
         _tray.ExitRequested += () => Shutdown();
-        if (!_settings.Current.HideTrayIcon) _tray.Show();
 
         _translations = new TranslationService(_settings);
         Actions? actionsRef = null;
@@ -70,6 +73,7 @@ public partial class App : Application
             actionsRef?.Report("DeepL", Loc.T("tray.deeplKeyRejected")));
         _translations.WarmUp(_settings.Current.Translator);
         _dictionaries = new Dictionaries.DictionaryService();
+        Dictionaries.DictionaryService.WarmUp(_settings.Current.Dictionary);
 
         var clipboard = new ClipboardService(_host);
         var actions = actionsRef = new Actions(clipboard, _translations, _settings, _tray);
@@ -80,6 +84,39 @@ public partial class App : Application
 
         _hotkeys = new HotkeyService(_host);
         _hotkeys.Pressed += actions.Run;
+        _settings.Changed += OnSettingsChanged;
+        Log.Info($"Started in {watch.ElapsedMilliseconds} ms (since process start {SinceProcessStart():F0} ms, " +
+                 $"{Environment.TickCount64 / 1000} s since Windows started)");
+
+        _ = WarmUpAndGoLiveAsync();
+    }
+
+    private static double SinceProcessStart() => (DateTime.Now - Process.GetCurrentProcess().StartTime).TotalMilliseconds;
+
+    /// <summary>
+    /// Initializes everything the shortcuts need, and only then registers them and shows the tray
+    /// icon. Right after Windows starts all of this is read from a busy disk and takes seconds; a
+    /// shortcut registered earlier would wait in the queue all that time, with no loading bar, while
+    /// the tray icon already said the app was ready.
+    /// </summary>
+    private async Task WarmUpAndGoLiveAsync()
+    {
+        var watch = Stopwatch.StartNew();
+        try
+        {
+            SelectionLocator.Warm();
+            var code = Task.Run(WarmUpShortcutCode);
+            await _popup.PrewarmAsync();
+            await _loading.PrewarmAsync();
+            await code;
+            Log.Info($"Warmed up in {watch.ElapsedMilliseconds} ms");
+        }
+        catch (Exception e)
+        {
+            Log.Error("Warm-up failed", e);
+        }
+
+        if (!_settings.Current.HideTrayIcon) _tray.Show();
         var failed = ApplyHotkeys();
         if (failed.Count > 0)
         {
@@ -87,21 +124,23 @@ public partial class App : Application
                 _tray.Notify(Loc.T("tray.hotkeysFailedTitle"), Loc.T("tray.hotkeysFailedText", string.Join(", ", failed)));
             else
                 // Without an icon there is nowhere to say it; the settings show which ones failed.
-                Dispatcher.BeginInvoke(() => OpenSettings());
+                OpenSettings();
         }
+        if (_settings.IsFirstRun) WelcomeFirstRun();
+        Log.Info($"Ready in {SinceProcessStart():F0} ms since process start");
+    }
 
-        _settings.Changed += OnSettingsChanged;
-        if (_settings.IsFirstRun) Dispatcher.BeginInvoke(WelcomeFirstRun, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
-        Log.Info($"Started in {watch.ElapsedMilliseconds} ms (since process start {(DateTime.Now - Process.GetCurrentProcess().StartTime).TotalMilliseconds:F0} ms)");
-
-        // After the tray icon is up: render the popup once off-screen so its first real show is instant.
-        Dispatcher.BeginInvoke(() =>
-        {
-            var prewarm = Stopwatch.StartNew();
-            _popup.Prewarm();
-            _loading.Prewarm();
-            Log.Info($"Popup prewarmed in {prewarm.ElapsedMilliseconds} ms");
-        }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+    /// <summary>
+    /// Runs the code behind the shortcuts once, so its pages and tables are loaded from the exe
+    /// now rather than on the first press.
+    /// </summary>
+    private void WarmUpShortcutCode()
+    {
+        var s = _settings.Current;
+        Layout.LayoutConverter.Convert("ghbdtn");
+        DirectionResolver.GuessTarget("warm-up", s.MainLanguage, s.AlternateLanguage);
+        TranslationService.KeepSurroundingWhitespace(" warm-up ", "warm-up");
+        KeyboardInjector.IsDown(Win32.VK_SHIFT);
     }
 
     private List<string> ApplyHotkeys()

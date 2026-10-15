@@ -27,6 +27,17 @@ internal sealed class DictionaryService
         _ => _google,
     };
 
+    /// <summary>Opens a connection to the dictionary ahead of the first lookup (Google shares the translator's).</summary>
+    public static void WarmUp(DictionaryKind kind)
+    {
+        switch (kind)
+        {
+            case DictionaryKind.Reverso: Http.Warm(ReversoDictionary.Endpoint); break;
+            case DictionaryKind.Wiktionary: Http.Warm(WiktionaryDictionary.Endpoint); break;
+            default: Http.Warm(GoogleTranslator.PrimaryHost); break;
+        }
+    }
+
     public static bool IsSingleWord(string text) => DictionaryText.IsSingleWord(text);
 
     /// <param name="translation">The word's translation, into <paramref name="target"/>.</param>

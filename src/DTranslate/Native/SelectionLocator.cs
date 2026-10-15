@@ -40,7 +40,8 @@ internal static partial class SelectionLocator
     private const int RangeArrayGetElement = 4;
     private const int RangeGetBoundingRectangles = 10;
 
-    private static readonly BlockingCollection<TaskCompletionSource<Win32.RECT?>> Requests = new();
+    // A null request only creates the UI Automation object (see Warm).
+    private static readonly BlockingCollection<TaskCompletionSource<Win32.RECT?>?> Requests = new();
     private static readonly Thread Worker = StartWorker();
     private static nint _automation;
 
@@ -66,6 +67,12 @@ internal static partial class SelectionLocator
         return result;
     }
 
+    /// <summary>
+    /// Starts the worker and creates the UI Automation object ahead of the first use; on a cold
+    /// start loading UI Automation takes far longer than the deadline of <see cref="LocateAsync"/>.
+    /// </summary>
+    public static void Warm() => Requests.Add(null);
+
     private static Thread StartWorker()
     {
         var thread = new Thread(() =>
@@ -75,12 +82,21 @@ internal static partial class SelectionLocator
             {
                 try
                 {
-                    request.TrySetResult(Locate());
+                    if (request is null)
+                    {
+                        var watch = Stopwatch.StartNew();
+                        EnsureAutomation();
+                        Log.Info($"UI Automation ready in {watch.ElapsedMilliseconds} ms");
+                    }
+                    else
+                    {
+                        request.TrySetResult(Locate());
+                    }
                 }
                 catch (Exception e)
                 {
                     Log.Error("Selection bounds failed", e);
-                    request.TrySetResult(null);
+                    request?.TrySetResult(null);
                 }
             }
         })
@@ -93,21 +109,25 @@ internal static partial class SelectionLocator
         return thread;
     }
 
+    private static unsafe bool EnsureAutomation()
+    {
+        if (_automation != 0) return true;
+        var clsid = ClsidCUIAutomation;
+        var iid = IidIUIAutomation;
+        nint created;
+        var hr = CoCreateInstance(&clsid, 0, 1 /* CLSCTX_INPROC_SERVER */, &iid, &created);
+        if (hr != 0 || created == 0)
+        {
+            Log.Info($"UI Automation unavailable, HRESULT 0x{hr:X8}");
+            return false;
+        }
+        _automation = created;
+        return true;
+    }
+
     private static unsafe Win32.RECT? Locate()
     {
-        if (_automation == 0)
-        {
-            var clsid = ClsidCUIAutomation;
-            var iid = IidIUIAutomation;
-            nint created;
-            var hr = CoCreateInstance(&clsid, 0, 1 /* CLSCTX_INPROC_SERVER */, &iid, &created);
-            if (hr != 0 || created == 0)
-            {
-                Log.Info($"UI Automation unavailable, HRESULT 0x{hr:X8}");
-                return null;
-            }
-            _automation = created;
-        }
+        if (!EnsureAutomation()) return null;
 
         nint element = 0, pattern = 0, ranges = 0;
         try

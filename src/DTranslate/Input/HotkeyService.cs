@@ -86,6 +86,9 @@ internal sealed class HotkeyService
     {
         if (msg != Win32.WM_HOTKEY) return false;
         var action = (HotkeyAction)(int)wParam;
+        // A shortcut that waited in the queue means the UI thread was busy (e.g. a cold start).
+        var waited = Environment.TickCount - Win32.GetMessageTime();
+        if (waited > 100) Log.Info($"{action} shortcut waited {waited} ms in the queue");
         if (_gestures.TryGetValue(action, out var gesture)) Pressed?.Invoke(action, gesture);
         return true;
     }

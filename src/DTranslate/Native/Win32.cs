@@ -174,6 +174,16 @@ internal static unsafe partial class Win32
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool IsWindow(nint hWnd);
 
+    public const int SW_HIDE = 0;
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool ShowWindow(nint hWnd, int nCmdShow);
+
+    /// <summary>When the message being handled was posted, in <see cref="Environment.TickCount"/> milliseconds.</summary>
+    [LibraryImport("user32.dll")]
+    public static partial int GetMessageTime();
+
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool BringWindowToTop(nint hWnd);

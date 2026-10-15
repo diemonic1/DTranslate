@@ -35,11 +35,15 @@ public partial class LoadingBar : Window
     }
 
     /// <summary>Creates the window off-screen once, so the first real show costs nothing.</summary>
-    public void Prewarm()
+    public async Task PrewarmAsync()
     {
         Left = -32000;
         Top = -32000;
         Show();
+        // The sweep too, off-screen: its first run loads the animation code.
+        Segment.BeginAnimation(TranslateTransform.XProperty, _sweep);
+        await WindowWarmup.FirstFrameAsync(this);
+        Segment.BeginAnimation(TranslateTransform.XProperty, null);
         Hide();
     }
 
