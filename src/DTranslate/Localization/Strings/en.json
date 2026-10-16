@@ -93,6 +93,8 @@
   "settings.hideTrayHint": "The program will run in the background. To open the settings, start DTranslate.exe again. You can close the program with the «Exit the program» button below or in Task Manager.",
   "settings.copyOnReplace": "Copy the translation to the clipboard when replacing",
   "settings.copyOnReplaceHint": "When the selected text is replaced with the shortcut or with the «Replace» button in the translation window, the translation also stays on the clipboard. Otherwise the clipboard keeps what it had before.",
+  "settings.writeLog": "Keep a log next to the exe",
+  "settings.writeLogHint": "A detailed log of what the program does is written to dtranslate.log in the folder of DTranslate.exe — it helps find out why something is slow. The text you translate is never written to it.",
   "settings.translationService": "Translation service",
   "settings.translator": "Translator",
   "settings.translatorProbeHint": "Translator response times are shown in the list.",

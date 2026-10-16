@@ -65,6 +65,7 @@ internal sealed class HotkeyService
             if (!gesture.IsValid || _registered.Contains(action)) continue;
             if (Win32.RegisterHotKey(_host.Handle, (int)action, gesture.NativeModifiers | Win32.MOD_NOREPEAT, (uint)gesture.VirtualKey))
             {
+                Log.Info($"Shortcut registered: {action} = {gesture}");
                 _registered.Add(action);
             }
             else
@@ -86,9 +87,10 @@ internal sealed class HotkeyService
     {
         if (msg != Win32.WM_HOTKEY) return false;
         var action = (HotkeyAction)(int)wParam;
-        // A shortcut that waited in the queue means the UI thread was busy (e.g. a cold start).
-        var waited = Environment.TickCount - Win32.GetMessageTime();
-        if (waited > 100) Log.Info($"{action} shortcut waited {waited} ms in the queue");
+        // The message's post time is when the keys were pressed; a long wait in the queue means the
+        // UI thread was busy (e.g. a cold start).
+        var posted = Win32.GetMessageTime();
+        Log.Info($"Shortcut {action} pressed at {Log.Time(Log.FromTicks(posted))}, handled {Environment.TickCount - posted} ms later");
         if (_gestures.TryGetValue(action, out var gesture)) Pressed?.Invoke(action, gesture);
         return true;
     }

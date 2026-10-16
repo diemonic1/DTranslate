@@ -41,8 +41,14 @@ internal sealed class Actions
         // At once, while the user still holds the keys: a lone Alt release would open menus.
         KeyboardInjector.MaskModifierRelease(trigger);
         // One shortcut at a time: they all go through the clipboard.
-        if (_running) return;
+        if (_running)
+        {
+            Log.Info($"{action}: ignored, the previous shortcut is still running");
+            return;
+        }
         _running = true;
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        Log.Info($"{action}: started, foreground window {Log.Window(Win32.GetForegroundWindow())}");
         try
         {
             switch (action)
@@ -59,6 +65,7 @@ internal sealed class Actions
         finally
         {
             _running = false;
+            Log.Info($"{action}: finished in {watch.ElapsedMilliseconds} ms");
         }
     }
 
@@ -82,10 +89,13 @@ internal sealed class Actions
         try
         {
             var outcome = await TranslateWithIndicatorAsync(text, translator);
-            _popup?.ShowResult(text, outcome, source, await locating);
+            var bounds = await locating;
+            Log.Info("Showing the translation popup");
+            _popup?.ShowResult(text, outcome, source, bounds);
         }
         catch (TranslationException e)
         {
+            Log.Error("Translation failed", e);
             _popup?.ShowError(text, e.Message, translator, source, await locating);
         }
     }
@@ -96,8 +106,14 @@ internal sealed class Actions
     /// </summary>
     private async Task<TranslationOutcome> TranslateWithIndicatorAsync(string text, Settings.TranslatorKind translator)
     {
-        if (_translations.FromCache(text) is { } cached) return cached;
+        if (_translations.FromCache(text) is { } cached)
+        {
+            Log.Info("Translation found in the cache, no loading bar");
+            return cached;
+        }
+        var watch = System.Diagnostics.Stopwatch.StartNew();
         _loading?.Start();
+        Log.Info($"Loading bar shown in {watch.ElapsedMilliseconds} ms; translating {text.Length} chars with {translator}");
         try
         {
             return await _translations.TranslateAsync(text, translator, CancellationToken.None);
@@ -105,6 +121,7 @@ internal sealed class Actions
         finally
         {
             _loading?.Stop();
+            Log.Info($"Loading bar hidden after {watch.ElapsedMilliseconds} ms");
         }
     }
 
@@ -149,6 +166,7 @@ internal sealed class Actions
         if (text is null) return;
 
         var conversion = LayoutConverter.Convert(text);
+        Log.Info($"Layout fix: {text.Length} chars, {conversion.Direction}");
         // Pasting a long text back takes a noticeable moment; show that something is happening.
         var showProgress = text.Length > LongLayoutText;
         if (showProgress) _loading?.Start();

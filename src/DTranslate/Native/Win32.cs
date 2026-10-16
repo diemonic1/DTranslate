@@ -141,6 +141,9 @@ internal static unsafe partial class Win32
     [LibraryImport("user32.dll")]
     public static partial nint GetOpenClipboardWindow();
 
+    [LibraryImport("user32.dll")]
+    public static partial nint GetClipboardOwner();
+
     [LibraryImport("user32.dll", EntryPoint = "RegisterClipboardFormatW", StringMarshalling = StringMarshalling.Utf16)]
     public static partial uint RegisterClipboardFormat(string lpszFormat);
 

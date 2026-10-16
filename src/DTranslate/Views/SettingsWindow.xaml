@@ -185,6 +185,10 @@
                         <CheckBox x:Name="CopyOnReplaceCheck" Margin="0,14,0,0" Content="{loc:T settings.copyOnReplace}"
                                   Checked="CopyOnReplace_Changed" Unchecked="CopyOnReplace_Changed" />
                         <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,0" Text="{loc:T settings.copyOnReplaceHint}" />
+
+                        <CheckBox x:Name="WriteLogCheck" Margin="0,14,0,0" Content="{loc:T settings.writeLog}"
+                                  Checked="WriteLog_Changed" Unchecked="WriteLog_Changed" />
+                        <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,0" Text="{loc:T settings.writeLogHint}" />
                     </StackPanel>
                 </Border>
 

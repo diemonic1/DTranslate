@@ -113,6 +113,7 @@ public partial class SettingsWindow : Window
         PlacementCombo.SelectedIndex = (int)s.PopupPlacement;
         HideTrayCheck.IsChecked = s.HideTrayIcon;
         CopyOnReplaceCheck.IsChecked = s.CopyOnReplace;
+        WriteLogCheck.IsChecked = s.WriteLogNextToExe;
         ColoredIconsCheck.IsChecked = s.ColoredServiceIcons;
         DictionaryButtonCheck.IsChecked = s.ShowDictionaryButton;
         ShowBarColor(s.LoadingBarColor);
@@ -178,6 +179,13 @@ public partial class SettingsWindow : Window
     {
         if (_loading) return;
         _settings.Update(s => s.CopyOnReplace = CopyOnReplaceCheck.IsChecked == true);
+    }
+
+    private void WriteLog_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        // Turned on or off by the app when the setting changes (see App.OnSettingsChanged).
+        _settings.Update(s => s.WriteLogNextToExe = WriteLogCheck.IsChecked == true);
     }
 
     private void OnSettingsChanged(AppSettings settings)

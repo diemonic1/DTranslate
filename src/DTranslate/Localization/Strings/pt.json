@@ -93,6 +93,8 @@
   "settings.hideTrayHint": "O programa funcionará em segundo plano. Para abrir as configurações, inicie o DTranslate.exe novamente. Você pode fechar o programa com o botão «Sair do programa» abaixo ou no Gerenciador de Tarefas.",
   "settings.copyOnReplace": "Copiar a tradução para a área de transferência ao substituir",
   "settings.copyOnReplaceHint": "Quando o texto selecionado é substituído pelo atalho ou pelo botão «Substituir» na janela de tradução, a tradução também fica na área de transferência. Caso contrário, a área de transferência mantém o que tinha antes.",
+  "settings.writeLog": "Manter um registro ao lado do exe",
+  "settings.writeLogHint": "Um registro detalhado do que o programa faz é gravado em dtranslate.log, na pasta do DTranslate.exe — ajuda a descobrir por que algo está lento. O texto traduzido nunca é gravado nele.",
   "settings.translationService": "Serviço de tradução",
   "settings.translator": "Tradutor",
   "settings.translatorProbeHint": "O tempo de resposta dos tradutores aparece na lista.",

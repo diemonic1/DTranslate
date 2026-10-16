@@ -93,6 +93,8 @@
   "settings.hideTrayHint": "Le programme fonctionnera en arrière-plan. Pour ouvrir les paramètres, relancez DTranslate.exe. Vous pouvez fermer le programme avec le bouton « Quitter le programme » ci-dessous ou dans le Gestionnaire des tâches.",
   "settings.copyOnReplace": "Copier la traduction dans le presse-papiers lors du remplacement",
   "settings.copyOnReplaceHint": "Quand le texte sélectionné est remplacé avec le raccourci ou le bouton « Remplacer » de la fenêtre de traduction, la traduction reste aussi dans le presse-papiers. Sinon, le presse-papiers garde son contenu précédent.",
+  "settings.writeLog": "Tenir un journal à côté de l'exe",
+  "settings.writeLogHint": "Un journal détaillé du fonctionnement du programme est écrit dans dtranslate.log, dans le dossier de DTranslate.exe ; il aide à comprendre pourquoi quelque chose est lent. Le texte traduit n'y est jamais écrit.",
   "settings.translationService": "Service de traduction",
   "settings.translator": "Traducteur",
   "settings.translatorProbeHint": "Le temps de réponse des traducteurs est affiché dans la liste.",

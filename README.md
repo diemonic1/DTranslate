@@ -123,4 +123,6 @@ dotnet publish src/DTranslate -c Release -o publish
 
 Результат — `publish/DTranslate.exe`: один файл, .NET устанавливать не нужно.
 
-Запуск с `--log` пишет `%LOCALAPPDATA%\DTranslate\dtranslate.log` с замерами времени (сам текст в лог не попадает).
+Подробный лог с замерами времени (сам текст в лог не попадает): настройка «Вести лог рядом с exe» пишет
+`dtranslate.log` в папку DTranslate.exe, запуск с `--log` — в `%LOCALAPPDATA%\DTranslate\dtranslate.log`.
+Больше 10 МБ — старый лог переименовывается в `dtranslate.old.log`.

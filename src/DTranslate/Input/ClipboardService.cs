@@ -36,16 +36,23 @@ internal sealed class ClipboardService
     /// </summary>
     public async Task<string?> CaptureSelectionAsync(HotkeyGesture trigger)
     {
-        if (_busy) return null;
+        if (_busy)
+        {
+            Log.Info("Capture skipped: the clipboard is busy with the previous shortcut");
+            return null;
+        }
         _busy = true;
         try
         {
+            var stage = Stopwatch.StartNew();
             if (!await KeyboardInjector.WaitForReleaseAsync(trigger))
             {
                 Log.Info("Capture skipped: shortcut keys were never released");
                 return null;
             }
+            Log.Info($"Capture: shortcut keys released after {stage.ElapsedMilliseconds} ms");
 
+            stage.Restart();
             await WaitUntilFreeAsync();
             var snapshot = Snapshot.Take(_host.Handle);
             if (snapshot is null)
@@ -53,6 +60,7 @@ internal sealed class ClipboardService
                 Log.Info("Capture skipped: clipboard is locked by another program");
                 return null;
             }
+            Log.Info($"Capture: clipboard saved ({snapshot.Items.Count} formats, {snapshot.Items.Sum(i => (long)i.Data.Length)} bytes) in {stage.ElapsedMilliseconds} ms");
 
             var watch = Stopwatch.StartNew();
             var before = Win32.GetClipboardSequenceNumber();
@@ -60,7 +68,9 @@ internal sealed class ClipboardService
             // A fullscreen game (or the Steam overlay in it) may miss the keys now and then.
             var game = Win32.IsFullScreen(Win32.GetForegroundWindow());
             var retried = false;
-            if (await KeyboardInjector.SendCopyAsync(slow: game))
+            var sentCopy = await KeyboardInjector.SendCopyAsync(slow: game);
+            Log.Info($"Capture: Ctrl+C {(sentCopy ? "sent" : "NOT sent (SendInput failed)")} in {watch.ElapsedMilliseconds} ms{(game ? ", fullscreen window" : "")}");
+            if (sentCopy)
             {
                 // Games and overlays react on their next frame, so allow them a while.
                 while (watch.ElapsedMilliseconds < 1200)
@@ -77,6 +87,7 @@ internal sealed class ClipboardService
                         }
                         continue;
                     }
+                    Log.Info($"Capture: clipboard changed after {watch.ElapsedMilliseconds} ms");
                     await WaitUntilSettledAsync(changed);
                     text = ReadText();
                     if (text is not null) break;
@@ -85,8 +96,10 @@ internal sealed class ClipboardService
             }
             Log.Info($"Capture: {(text is null ? "no text" : $"{text.Length} chars")} in {watch.ElapsedMilliseconds} ms");
 
+            stage.Restart();
             await WaitUntilFreeAsync();
             Restore(snapshot);
+            Log.Info($"Capture: clipboard restored in {stage.ElapsedMilliseconds} ms");
             return string.IsNullOrWhiteSpace(text) ? null : text;
         }
         finally
@@ -134,7 +147,7 @@ internal sealed class ClipboardService
                 var minimum = 300 - (int)watch.ElapsedMilliseconds;
                 if (minimum > 0) await Task.Delay(minimum);
             }
-            Log.Info($"Paste: rendered={_rendered.Task.IsCompleted} after {watch.ElapsedMilliseconds} ms");
+            Log.Info($"Paste: Ctrl+V {(sent ? "sent" : "NOT sent")}, rendered={_rendered.Task.IsCompleted} after {watch.ElapsedMilliseconds} ms");
 
             // The target may still hold the clipboard open while it reads.
             await WaitUntilFreeAsync();
@@ -166,8 +179,10 @@ internal sealed class ClipboardService
     /// <summary>Waits (up to half a second) until no program has the clipboard open.</summary>
     private static async Task WaitUntilFreeAsync()
     {
-        for (var waited = 0; waited < 500 && Win32.GetOpenClipboardWindow() != 0; waited += 10)
+        var waited = 0;
+        for (; waited < 500 && Win32.GetOpenClipboardWindow() != 0; waited += 10)
             await Task.Delay(10);
+        if (waited > 0) Log.Info($"Clipboard was held open by another program, waited {waited} ms");
     }
 
     /// <summary>
@@ -372,6 +387,7 @@ internal sealed class ClipboardService
 
             try
             {
+                Log.Info($"Clipboard snapshot: owner {Log.Window(Win32.GetClipboardOwner())}");
                 var snapshot = new Snapshot();
                 var hasUnicode = Win32.IsClipboardFormatAvailable(Win32.CF_UNICODETEXT);
                 uint format = 0;
@@ -381,7 +397,11 @@ internal sealed class ClipboardService
                     // Windows synthesizes these from CF_UNICODETEXT again on its own.
                     if (hasUnicode && format is Win32.CF_TEXT or Win32.CF_OEMTEXT) continue;
 
+                    var asked = Stopwatch.StartNew();
                     var handle = Win32.GetClipboardData(format);
+                    // A program that offered data it renders on request answers here, or keeps us waiting.
+                    if (asked.ElapsedMilliseconds > 50)
+                        Log.Info($"Clipboard snapshot: format {format} took {asked.ElapsedMilliseconds} ms to get");
                     if (handle == 0) continue;
                     var size = (long)Win32.GlobalSize(handle);
                     if (size <= 0) continue;

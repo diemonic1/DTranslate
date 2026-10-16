@@ -87,6 +87,9 @@ public sealed class AppSettings
     /// <summary>After replacing the selection with its translation, leave the translation on the clipboard.</summary>
     public bool CopyOnReplace { get; set; }
 
+    /// <summary>Write a detailed diagnostic log, <c>dtranslate.log</c>, next to DTranslate.exe.</summary>
+    public bool WriteLogNextToExe { get; set; }
+
     public AppSettings Clone() => (AppSettings)MemberwiseClone();
 }
 

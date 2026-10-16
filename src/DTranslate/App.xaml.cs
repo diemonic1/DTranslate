@@ -37,6 +37,7 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         var watch = Stopwatch.StartNew();
+        var step = Stopwatch.StartNew();
         base.OnStartup(e);
 
         if (!ClaimSingleInstance())
@@ -46,7 +47,19 @@ public partial class App : Application
         }
 
         _settings = new SettingsStore();
+        ApplyLogSetting(_settings.Current);
         if (e.Args.Contains("--log", StringComparer.OrdinalIgnoreCase)) Log.Enable(SettingsStore.LogDirectory);
+        var processStart = Process.GetCurrentProcess().StartTime;
+        Log.Info($"Startup: process started at {Log.Time(processStart)}, OnStartup reached {(DateTime.Now - processStart).TotalMilliseconds:F0} ms later " +
+                 $"(runtime and WPF loading); Windows up {Log.FormatUptime()}; args: [{string.Join(" ", e.Args)}]");
+        void Step(string name)
+        {
+            Log.Info($"Startup: {name} in {step.ElapsedMilliseconds} ms");
+            step.Restart();
+        }
+        Step("single instance and settings");
+        UiWatchdog.Start(Dispatcher);
+
         // A tray app has no window to show a crash in; log it and keep running.
         DispatcherUnhandledException += (_, args) =>
         {
@@ -55,8 +68,10 @@ public partial class App : Application
         };
         // Before any window or message: everything is created in the interface language.
         Loc.Apply(_settings.Current.InterfaceLanguage);
+        Step("interface language");
         ApplyTheme(_settings.Current.Theme);
         ServiceIcon.Colored = _settings.Current.ColoredServiceIcons;
+        Step("theme");
 
         _host = new HostWindow();
         // The autorun launcher may start the exe hidden (SW_HIDE). Windows applies that to the first
@@ -66,6 +81,7 @@ public partial class App : Application
         _tray = new TrayIcon(_host);
         _tray.SettingsRequested += OpenSettings;
         _tray.ExitRequested += () => Shutdown();
+        Step("host window and tray icon");
 
         _translations = new TranslationService(_settings);
         Actions? actionsRef = null;
@@ -74,24 +90,33 @@ public partial class App : Application
         _translations.WarmUp(_settings.Current.Translator);
         _dictionaries = new Dictionaries.DictionaryService();
         Dictionaries.DictionaryService.WarmUp(_settings.Current.Dictionary);
+        Step("translation services");
 
         var clipboard = new ClipboardService(_host);
         var actions = actionsRef = new Actions(clipboard, _translations, _settings, _tray);
         _popup = new TranslationPopup(_translations, _dictionaries, _settings, actions.ReplaceFromPopupAsync, actions.Copy, OpenSettings);
+        Step("translation popup created");
         _loading = new LoadingBar();
         _loading.SetColor(_settings.Current.LoadingBarColor);
         actions.AttachViews(_popup, _loading);
+        Step("loading bar created");
 
         _hotkeys = new HotkeyService(_host);
         _hotkeys.Pressed += actions.Run;
         _settings.Changed += OnSettingsChanged;
-        Log.Info($"Started in {watch.ElapsedMilliseconds} ms (since process start {SinceProcessStart():F0} ms, " +
-                 $"{Environment.TickCount64 / 1000} s since Windows started)");
+        Log.Info($"Started in {watch.ElapsedMilliseconds} ms (since process start {SinceProcessStart():F0} ms)");
 
         _ = WarmUpAndGoLiveAsync();
     }
 
     private static double SinceProcessStart() => (DateTime.Now - Process.GetCurrentProcess().StartTime).TotalMilliseconds;
+
+    /// <summary>The setting «Вести лог рядом с exe» (a --log given at start stays on regardless).</summary>
+    private void ApplyLogSetting(AppSettings settings)
+    {
+        if (settings.WriteLogNextToExe) Log.Enable(Log.ExeDirectory);
+        else if (Log.FilePath is { } path && Path.GetDirectoryName(path) == Log.ExeDirectory) Log.Disable();
+    }
 
     /// <summary>
     /// Initializes everything the shortcuts need, and only then registers them and shows the tray
@@ -107,7 +132,9 @@ public partial class App : Application
             SelectionLocator.Warm();
             var code = Task.Run(WarmUpShortcutCode);
             await _popup.PrewarmAsync();
+            Log.Info($"Warm-up: popup rendered in {watch.ElapsedMilliseconds} ms");
             await _loading.PrewarmAsync();
+            Log.Info($"Warm-up: loading bar rendered at {watch.ElapsedMilliseconds} ms");
             await code;
             Log.Info($"Warmed up in {watch.ElapsedMilliseconds} ms");
         }
@@ -117,6 +144,7 @@ public partial class App : Application
         }
 
         if (!_settings.Current.HideTrayIcon) _tray.Show();
+        Log.Info($"Tray icon {(_tray.IsVisible ? "shown" : "hidden by the setting")}");
         var failed = ApplyHotkeys();
         if (failed.Count > 0)
         {
@@ -127,7 +155,7 @@ public partial class App : Application
                 OpenSettings();
         }
         if (_settings.IsFirstRun) WelcomeFirstRun();
-        Log.Info($"Ready in {SinceProcessStart():F0} ms since process start");
+        Log.Info($"Ready in {SinceProcessStart():F0} ms since process start; Windows up {Log.FormatUptime()}");
     }
 
     /// <summary>
@@ -136,11 +164,13 @@ public partial class App : Application
     /// </summary>
     private void WarmUpShortcutCode()
     {
+        var watch = Stopwatch.StartNew();
         var s = _settings.Current;
         Layout.LayoutConverter.Convert("ghbdtn");
         DirectionResolver.GuessTarget("warm-up", s.MainLanguage, s.AlternateLanguage);
         TranslationService.KeepSurroundingWhitespace(" warm-up ", "warm-up");
         KeyboardInjector.IsDown(Win32.VK_SHIFT);
+        Log.Info($"Warm-up: shortcut code in {watch.ElapsedMilliseconds} ms");
     }
 
     private List<string> ApplyHotkeys()
@@ -157,6 +187,7 @@ public partial class App : Application
 
     private void OnSettingsChanged(AppSettings settings)
     {
+        ApplyLogSetting(settings);
         Loc.Apply(settings.InterfaceLanguage);
         ApplyHotkeys();
         ApplyTheme(settings.Theme);
@@ -200,6 +231,7 @@ public partial class App : Application
 
     private void OpenSettings(bool firstRun)
     {
+        Log.Info($"Settings window requested{(_settingsWindow is null ? "" : " (already open)")}");
         if (_settingsWindow is null)
         {
             _settingsWindow = new SettingsWindow(_settings, _hotkeys, _translations, _dictionaries, () => Shutdown(), firstRun);

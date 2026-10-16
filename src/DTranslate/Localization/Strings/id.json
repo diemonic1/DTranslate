@@ -93,6 +93,8 @@
   "settings.hideTrayHint": "Program akan berjalan di latar belakang. Untuk membuka pengaturan, jalankan DTranslate.exe lagi. Program dapat ditutup dengan tombol «Keluar dari program» di bawah atau di Task Manager.",
   "settings.copyOnReplace": "Salin terjemahan ke papan klip saat mengganti",
   "settings.copyOnReplaceHint": "Saat teks yang dipilih diganti dengan pintasan atau tombol «Ganti» di jendela terjemahan, terjemahan juga tetap ada di papan klip. Jika tidak, papan klip menyimpan isi sebelumnya.",
+  "settings.writeLog": "Simpan log di samping exe",
+  "settings.writeLogHint": "Log terperinci tentang kerja program ditulis ke dtranslate.log di folder DTranslate.exe — membantu mencari tahu mengapa sesuatu lambat. Teks yang diterjemahkan tidak pernah ditulis ke dalamnya.",
   "settings.translationService": "Layanan terjemahan",
   "settings.translator": "Penerjemah",
   "settings.translatorProbeHint": "Waktu respons penerjemah ditampilkan di daftar.",

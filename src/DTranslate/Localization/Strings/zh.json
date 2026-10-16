@@ -93,6 +93,8 @@
   "settings.hideTrayHint": "程序将在后台运行。要打开设置，请再次运行 DTranslate.exe。可以用下方的“退出程序”按钮或在任务管理器中关闭程序。",
   "settings.copyOnReplace": "替换时将译文复制到剪贴板",
   "settings.copyOnReplaceHint": "通过快捷键或翻译窗口中的“替换”按钮替换选中文本时，译文也会保留在剪贴板中。否则剪贴板保留原来的内容。",
+  "settings.writeLog": "在 exe 旁记录日志",
+  "settings.writeLogHint": "程序运行的详细日志写入 DTranslate.exe 所在文件夹中的 dtranslate.log，有助于查明某些操作为何缓慢。翻译的文本绝不会写入日志。",
   "settings.translationService": "翻译服务",
   "settings.translator": "翻译器",
   "settings.translatorProbeHint": "列表中显示各翻译器的响应时间。",

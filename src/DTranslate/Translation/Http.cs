@@ -1,6 +1,9 @@
+using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Headers;
+using System.Net.Sockets;
 using DTranslate.Localization;
+using DTranslate.Util;
 
 namespace DTranslate.Translation;
 
@@ -21,11 +24,65 @@ internal static class Http
             PooledConnectionIdleTimeout = TimeSpan.FromMinutes(5),
             PooledConnectionLifetime = TimeSpan.FromMinutes(15),
             UseCookies = false,
+            ConnectCallback = ConnectAsync,
         };
-        var client = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(15) };
+        var client = new HttpClient(new LoggingHandler(handler)) { Timeout = TimeSpan.FromSeconds(15) };
         client.DefaultRequestHeaders.UserAgent.ParseAdd(UserAgent);
         client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
         return client;
+    }
+
+    /// <summary>The default connection, with DNS and TCP connect timed for the log.</summary>
+    private static async ValueTask<Stream> ConnectAsync(SocketsHttpConnectionContext context, CancellationToken ct)
+    {
+        var endpoint = context.DnsEndPoint;
+        var watch = Stopwatch.StartNew();
+        IPAddress[] addresses;
+        try
+        {
+            addresses = await Dns.GetHostAddressesAsync(endpoint.Host, ct);
+        }
+        catch (Exception e)
+        {
+            Log.Error($"HTTP: DNS for {endpoint.Host} failed after {watch.ElapsedMilliseconds} ms", e);
+            throw;
+        }
+        var dns = watch.ElapsedMilliseconds;
+        var socket = new Socket(SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
+        try
+        {
+            await socket.ConnectAsync(addresses, endpoint.Port, ct);
+            Log.Info($"HTTP: connected to {endpoint.Host}:{endpoint.Port} ({socket.RemoteEndPoint}): DNS {dns} ms, TCP {watch.ElapsedMilliseconds - dns} ms");
+            return new NetworkStream(socket, ownsSocket: true);
+        }
+        catch (Exception e)
+        {
+            Log.Error($"HTTP: connecting to {endpoint.Host}:{endpoint.Port} failed after {watch.ElapsedMilliseconds} ms (DNS {dns} ms)", e);
+            socket.Dispose();
+            throw;
+        }
+    }
+
+    /// <summary>Logs every request: host and path only, never the query or body with the user's text.</summary>
+    private sealed class LoggingHandler(HttpMessageHandler inner) : DelegatingHandler(inner)
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            var target = request.RequestUri is { } uri ? $"{uri.Host}{uri.AbsolutePath}" : "?";
+            var watch = Stopwatch.StartNew();
+            Log.Info($"HTTP: {request.Method} {target} started");
+            try
+            {
+                var response = await base.SendAsync(request, ct);
+                Log.Info($"HTTP: {request.Method} {target} -> {(int)response.StatusCode} in {watch.ElapsedMilliseconds} ms (headers)");
+                return response;
+            }
+            catch (Exception e)
+            {
+                Log.Error($"HTTP: {request.Method} {target} failed after {watch.ElapsedMilliseconds} ms", e);
+                throw;
+            }
+        }
     }
 
     // Hosts being warmed right now: the translator and the dictionary may share one.
@@ -55,6 +112,7 @@ internal static class Http
                     catch (Exception)
                     {
                         // Only a warm-up; the real request reports its own errors.
+                        Log.Info($"HTTP: warm-up of {url} failed (attempt {attempt + 1}), retrying in 10 s");
                     }
                     await Task.Delay(TimeSpan.FromSeconds(10));
                 }

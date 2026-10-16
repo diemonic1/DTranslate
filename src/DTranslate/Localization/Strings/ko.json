@@ -93,6 +93,8 @@
   "settings.hideTrayHint": "프로그램이 백그라운드에서 실행됩니다. 설정을 열려면 DTranslate.exe를 다시 실행하세요. 아래의 '프로그램 종료' 단추나 작업 관리자에서 프로그램을 닫을 수 있습니다.",
   "settings.copyOnReplace": "바꿀 때 번역을 클립보드에 복사",
   "settings.copyOnReplaceHint": "단축키나 번역 창의 '바꾸기' 단추로 선택한 텍스트를 바꾸면 번역이 클립보드에도 남습니다. 끄면 클립보드에는 원래 내용이 그대로 남습니다.",
+  "settings.writeLog": "exe 옆에 로그 기록",
+  "settings.writeLogHint": "프로그램 동작의 자세한 로그를 DTranslate.exe 폴더의 dtranslate.log에 기록합니다. 무엇이 느린지 원인을 찾는 데 도움이 됩니다. 번역하는 텍스트는 기록되지 않습니다.",
   "settings.translationService": "번역 서비스",
   "settings.translator": "번역기",
   "settings.translatorProbeHint": "번역기의 응답 시간은 목록에 표시됩니다.",

@@ -93,6 +93,8 @@
   "settings.hideTrayHint": "プログラムはバックグラウンドで動作します。設定を開くには DTranslate.exe をもう一度起動してください。プログラムは下の「プログラムを終了」ボタンかタスク マネージャーで終了できます。",
   "settings.copyOnReplace": "置き換えるときに翻訳をクリップボードにコピー",
   "settings.copyOnReplaceHint": "ショートカットや翻訳ウィンドウの「置き換え」ボタンで選択テキストを置き換えたとき、翻訳がクリップボードにも残ります。オフの場合、クリップボードは元の内容のままです。",
+  "settings.writeLog": "exe の横にログを記録",
+  "settings.writeLogHint": "プログラムの動作の詳細なログを DTranslate.exe のフォルダーの dtranslate.log に書き込みます。動作が遅い原因を調べるのに役立ちます。翻訳するテキストは記録されません。",
   "settings.translationService": "翻訳サービス",
   "settings.translator": "翻訳エンジン",
   "settings.translatorProbeHint": "翻訳エンジンの応答時間は一覧に表示されます。",

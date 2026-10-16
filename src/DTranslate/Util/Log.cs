@@ -3,24 +3,60 @@ using System.Diagnostics;
 namespace DTranslate.Util;
 
 /// <summary>
-/// Diagnostic log. Off by default; started with <c>--log</c> it writes <c>dtranslate.log</c>
-/// next to the settings file. Never logs the text being translated.
+/// Diagnostic log. Off by default; turned on by the setting «Вести лог рядом с exe»
+/// (<c>dtranslate.log</c> next to DTranslate.exe) or by starting with <c>--log</c>
+/// (<c>dtranslate.log</c> in %LOCALAPPDATA%\DTranslate). Never logs the text being translated.
 /// </summary>
 internal static class Log
 {
+    public const string FileName = "dtranslate.log";
+
+    /// <summary>A longer log is moved to <c>dtranslate.old.log</c> and started afresh.</summary>
+    private const long MaxSize = 10 * 1024 * 1024;
+
     private static readonly object Gate = new();
     private static string? _path;
 
-    public static void Enable(string directory) => _path = Path.Combine(directory, "dtranslate.log");
+    public static bool IsEnabled => _path is not null;
+
+    /// <summary>Where the log is written, or null when it is off.</summary>
+    public static string? FilePath => _path;
+
+    /// <summary>The folder of DTranslate.exe, where the setting puts the log.</summary>
+    public static string ExeDirectory =>
+        Path.GetDirectoryName(Environment.ProcessPath) ?? AppContext.BaseDirectory;
+
+    public static void Enable(string directory)
+    {
+        var path = Path.Combine(directory, FileName);
+        if (_path == path) return;
+        _path = path;
+        Info($"---- Log started: DTranslate {AppVersion.Current}, {Environment.ProcessPath}, " +
+             $"Windows {Environment.OSVersion.Version}, up {FormatUptime()}");
+    }
+
+    public static void Disable()
+    {
+        if (_path is null) return;
+        Info("---- Log stopped");
+        _path = null;
+    }
 
     public static void Info(string message)
     {
-        var line = $"{DateTime.Now:HH:mm:ss.fff} {message}";
+        var line = $"{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff} [{Environment.CurrentManagedThreadId,2}] {message}";
         Debug.WriteLine(line);
-        if (_path is null) return;
+        var path = _path;
+        if (path is null) return;
         lock (Gate)
         {
-            try { File.AppendAllText(_path, line + Environment.NewLine); }
+            try
+            {
+                var file = new FileInfo(path);
+                if (file.Exists && file.Length > MaxSize)
+                    File.Move(path, Path.ChangeExtension(path, ".old.log"), overwrite: true);
+                File.AppendAllText(path, line + Environment.NewLine);
+            }
             catch (IOException) { }
             catch (UnauthorizedAccessException) { }
         }
@@ -28,4 +64,29 @@ internal static class Log
 
     public static void Error(string message, Exception exception) =>
         Info($"{message}: {exception.GetType().Name}: {exception.Message}");
+
+    /// <summary>The wall-clock time of a <see cref="Environment.TickCount"/> value, e.g. a message's post time.</summary>
+    public static DateTime FromTicks(int tickCount) => DateTime.Now.AddMilliseconds(tickCount - Environment.TickCount);
+
+    public static string Time(DateTime time) => time.ToString("yyyy-MM-dd HH:mm:ss.fff");
+
+    /// <summary>"notepad (1234)" for a window, for the log.</summary>
+    public static string Window(nint hwnd)
+    {
+        if (hwnd == 0) return "none";
+        if (!IsEnabled) return $"0x{hwnd:X}"; // looking up the process costs time; only for the log
+        try
+        {
+            Native.Win32.GetWindowThreadProcessId(hwnd, out var pid);
+            using var process = Process.GetProcessById((int)pid);
+            return $"{process.ProcessName} ({pid}, 0x{hwnd:X})";
+        }
+        catch (Exception)
+        {
+            return $"0x{hwnd:X}";
+        }
+    }
+
+    /// <summary>How long Windows has been running, e.g. "0:01:23".</summary>
+    public static string FormatUptime() => TimeSpan.FromMilliseconds(Environment.TickCount64).ToString(@"d\.hh\:mm\:ss");
 }

@@ -93,6 +93,8 @@
   "settings.hideTrayHint": "Das Programm läuft im Hintergrund. Um die Einstellungen zu öffnen, starten Sie DTranslate.exe erneut. Beenden können Sie das Programm mit der Schaltfläche „Programm beenden“ unten oder im Task-Manager.",
   "settings.copyOnReplace": "Übersetzung beim Ersetzen in die Zwischenablage kopieren",
   "settings.copyOnReplaceHint": "Wenn der markierte Text per Tastenkombination oder mit „Ersetzen“ im Übersetzungsfenster ersetzt wird, bleibt die Übersetzung auch in der Zwischenablage. Sonst behält die Zwischenablage ihren bisherigen Inhalt.",
+  "settings.writeLog": "Protokoll neben der exe führen",
+  "settings.writeLogHint": "Ein ausführliches Protokoll der Programmabläufe wird in dtranslate.log im Ordner von DTranslate.exe geschrieben – hilfreich, um herauszufinden, warum etwas langsam ist. Der übersetzte Text wird nie protokolliert.",
   "settings.translationService": "Übersetzungsdienst",
   "settings.translator": "Übersetzer",
   "settings.translatorProbeHint": "Die Antwortzeit der Übersetzer steht in der Liste.",

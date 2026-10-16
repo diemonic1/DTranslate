@@ -93,6 +93,8 @@
   "settings.hideTrayHint": "Program arka planda çalışır. Ayarları açmak için DTranslate.exe'yi yeniden başlatın. Programı aşağıdaki «Programdan çık» düğmesiyle veya Görev Yöneticisi'nden kapatabilirsiniz.",
   "settings.copyOnReplace": "Değiştirirken çeviriyi panoya kopyala",
   "settings.copyOnReplaceHint": "Seçili metin kısayolla veya çeviri penceresindeki «Değiştir» düğmesiyle değiştirildiğinde çeviri panoda da kalır. Aksi hâlde pano önceki içeriğini korur.",
+  "settings.writeLog": "Exe'nin yanında günlük tut",
+  "settings.writeLogHint": "Programın yaptıklarının ayrıntılı günlüğü DTranslate.exe klasöründeki dtranslate.log dosyasına yazılır; bir şeyin neden yavaş olduğunu bulmaya yardımcı olur. Çevrilen metin günlüğe asla yazılmaz.",
   "settings.translationService": "Çeviri hizmeti",
   "settings.translator": "Çevirmen",
   "settings.translatorProbeHint": "Çevirmenlerin yanıt süresi listede gösterilir.",
