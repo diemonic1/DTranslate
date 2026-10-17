@@ -34,34 +34,50 @@ public partial class LoadingBar : Window
         };
     }
 
-    /// <summary>Creates the window off-screen once, so the first real show costs nothing.</summary>
+    /// <summary>Renders the window once, cloaked, so the first real show costs nothing (see <see cref="WindowWarmup"/>).</summary>
     public async Task PrewarmAsync()
     {
-        Left = -32000;
-        Top = -32000;
-        Show();
-        // The sweep too, off-screen: its first run loads the animation code.
-        Segment.BeginAnimation(TranslateTransform.XProperty, _sweep);
-        await WindowWarmup.FirstFrameAsync(this);
+        // With the sweep running, so the animation is rendered too.
+        await WindowWarmup.RenderOnScreenAsync(this, "loading bar",
+            () => Segment.BeginAnimation(TranslateTransform.XProperty, _sweep));
         Segment.BeginAnimation(TranslateTransform.XProperty, null);
-        Hide();
     }
 
     public void Start()
     {
         if (IsVisible) return;
+        LogFirstFrame();
         Show();
         FollowCursor();
         Segment.BeginAnimation(TranslateTransform.XProperty, _sweep);
         _follow.Start();
     }
 
+    /// <summary>
+    /// For the log: when the bar is actually drawn after <see cref="Start"/>. A shown window that
+    /// gets no frame stays invisible.
+    /// </summary>
+    private void LogFirstFrame()
+    {
+        if (!Util.Log.IsEnabled) return;
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        void OnRendering(object? sender, EventArgs e)
+        {
+            CompositionTarget.Rendering -= OnRendering;
+            Util.Log.Info($"Loading bar: first frame {watch.ElapsedMilliseconds} ms after Start" +
+                          (IsVisible ? "" : " (already hidden)"));
+        }
+        CompositionTarget.Rendering += OnRendering;
+    }
+
     public void Stop()
     {
         if (!IsVisible) return;
+        var watch = System.Diagnostics.Stopwatch.StartNew();
         _follow.Stop();
         Segment.BeginAnimation(TranslateTransform.XProperty, null);
         Hide();
+        if (watch.ElapsedMilliseconds > 50) Util.Log.Info($"Loading bar: hiding took {watch.ElapsedMilliseconds} ms");
         Win32.SetWindowPos(_hwnd, 0, -32000, -32000, 0, 0, Win32.SWP_NOSIZE | Win32.SWP_NOZORDER | Win32.SWP_NOACTIVATE);
     }
 

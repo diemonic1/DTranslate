@@ -46,6 +46,7 @@ internal sealed class TranslationService
 
         var target = DirectionResolver.GuessTarget(trimmed, settings.MainLanguage, settings.AlternateLanguage);
         var result = await translator.TranslateAsync(trimmed, null, target, ct);
+        Log.Info($"{translator.Name}: parsed, back on the UI thread at {watch.ElapsedMilliseconds} ms");
 
         // The guess was wrong (e.g. Ukrainian text taken for Russian): ask again with the right target.
         // On its own a word is often taken for a related language in the same script: a Russian

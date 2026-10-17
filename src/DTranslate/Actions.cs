@@ -48,6 +48,7 @@ internal sealed class Actions
         }
         _running = true;
         var watch = System.Diagnostics.Stopwatch.StartNew();
+        var stats = Log.IsEnabled ? ProcessStats.Take() : default;
         Log.Info($"{action}: started, foreground window {Log.Window(Win32.GetForegroundWindow())}");
         try
         {
@@ -65,7 +66,7 @@ internal sealed class Actions
         finally
         {
             _running = false;
-            Log.Info($"{action}: finished in {watch.ElapsedMilliseconds} ms");
+            if (Log.IsEnabled) Log.Info($"{action}: finished in {watch.ElapsedMilliseconds} ms; {ProcessStats.Take().Since(stats)}");
         }
     }
 

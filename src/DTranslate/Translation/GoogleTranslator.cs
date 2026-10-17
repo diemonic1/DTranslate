@@ -49,9 +49,13 @@ internal sealed class GoogleTranslator : ITranslator
     private static async Task<string> PostAsync(string url, string text, CancellationToken ct)
     {
         using var content = new FormUrlEncodedContent([new KeyValuePair<string, string>("q", text)]);
+        var watch = System.Diagnostics.Stopwatch.StartNew();
         using var response = await Http.Client.PostAsync(url, content, ct);
+        Util.Log.Info($"Google: response read in {watch.ElapsedMilliseconds} ms");
         response.EnsureSuccessStatusCode();
-        return await response.Content.ReadAsStringAsync(ct);
+        var json = await response.Content.ReadAsStringAsync(ct);
+        Util.Log.Info($"Google: body {json.Length} chars at {watch.ElapsedMilliseconds} ms");
+        return json;
     }
 
     /// <summary><c>{"sentences":[{"trans":"…"},…],"src":"en"}</c></summary>

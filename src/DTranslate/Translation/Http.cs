@@ -74,7 +74,10 @@ internal static class Http
             try
             {
                 var response = await base.SendAsync(request, ct);
-                Log.Info($"HTTP: {request.Method} {target} -> {(int)response.StatusCode} in {watch.ElapsedMilliseconds} ms (headers)");
+                var encoding = string.Join(",", response.Content.Headers.ContentEncoding);
+                Log.Info($"HTTP: {request.Method} {target} -> {(int)response.StatusCode} in {watch.ElapsedMilliseconds} ms (headers), " +
+                         $"HTTP/{response.Version}, encoding {(encoding.Length > 0 ? encoding : "none")}, " +
+                         $"length {response.Content.Headers.ContentLength?.ToString() ?? "?"}");
                 return response;
             }
             catch (Exception e)

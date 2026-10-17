@@ -108,21 +108,22 @@ public partial class TranslationPopup : Window
     }
 
     /// <summary>
-    /// Shows and hides the window once off-screen at startup, so the rendering pipeline and the
-    /// XAML are initialized before the first real use.
+    /// Renders the window once at startup on every monitor, cloaked, so the graphics device, the
+    /// rendering pipeline and the XAML are initialized before the first real use (see <see cref="WindowWarmup"/>).
     /// </summary>
     public async Task PrewarmAsync()
     {
         _warming = true;
-        Left = -32000;
-        Top = -32000;
         DirectionText.Text = "…";
         ShowTranslator();
-        Show();
-        UpdateLayout();
-        await WindowWarmup.FirstFrameAsync(this);
-        Hide();
-        _warming = false;
+        try
+        {
+            await WindowWarmup.RenderOnScreenAsync(this, "popup", UpdateLayout);
+        }
+        finally
+        {
+            _warming = false;
+        }
     }
 
     /// <summary>Shows a finished translation of <paramref name="text"/> copied from <paramref name="sourceWindow"/>.</summary>

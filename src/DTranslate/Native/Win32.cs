@@ -301,6 +301,30 @@ internal static unsafe partial class Win32
 
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
+    private static unsafe partial bool EnumDisplayMonitors(nint hdc, nint lprcClip,
+        delegate* unmanaged<nint, nint, RECT*, nint, int> lpfnEnum, nint dwData);
+
+    [ThreadStatic] private static List<RECT>? _enumerated;
+
+    /// <summary>The rectangles of all monitors, in physical screen pixels.</summary>
+    public static unsafe List<RECT> Monitors()
+    {
+        _enumerated = new List<RECT>();
+        EnumDisplayMonitors(0, 0, &OnMonitor, 0);
+        var monitors = _enumerated;
+        _enumerated = null;
+        return monitors;
+    }
+
+    [UnmanagedCallersOnly]
+    private static unsafe int OnMonitor(nint monitor, nint hdc, RECT* rect, nint data)
+    {
+        _enumerated?.Add(*rect);
+        return 1;
+    }
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool GetWindowRect(nint hWnd, out RECT lpRect);
 
     public static readonly nint HWND_TOPMOST = -1;
@@ -387,6 +411,8 @@ internal static unsafe partial class Win32
 
     // ---- DWM --------------------------------------------------------------------------------
     public const int DWMWA_WINDOW_CORNER_PREFERENCE = 33;
+    /// <summary>A cloaked window is drawn as usual but not shown on screen.</summary>
+    public const int DWMWA_CLOAK = 13;
     public const int DWMWCP_ROUND = 2;
     public const int DWMWA_SYSTEMBACKDROP_TYPE = 38;
     public const int DWMSBT_NONE = 1;
