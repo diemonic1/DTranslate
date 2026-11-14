@@ -70,6 +70,7 @@
         <!-- The background on its own layer: its opacity is the «Непрозрачность фона» setting. -->
         <Border x:Name="BackgroundLayer" Background="{DynamicResource SolidBackgroundFillColorBaseBrush}" />
 
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <Grid Margin="24,6,24,20">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
@@ -413,5 +414,6 @@
                         IsCancel="True" Click="Close_Click" />
             </DockPanel>
         </Grid>
+        </ScrollViewer>
     </Grid>
 </Window>

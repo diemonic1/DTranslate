@@ -45,6 +45,11 @@ public partial class SettingsWindow : Window
         _hotkeys = hotkeys;
         _exitApp = exitApp;
         InitializeComponent();
+        // Never larger than the screen's work area (small laptop displays); the content scrolls instead.
+        var area = SystemParameters.WorkArea;
+        MaxWidth = Math.Max(400, area.Width - 16);
+        MaxHeight = Math.Max(300, area.Height - 16);
+        if (Width > MaxWidth) Width = MaxWidth;
 
         _hotkeyBoxes = new()
         {
