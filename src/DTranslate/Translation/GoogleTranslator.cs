@@ -48,12 +48,17 @@ internal sealed class GoogleTranslator : ITranslator
 
     private static async Task<string> PostAsync(string url, string text, CancellationToken ct)
     {
-        using var content = new FormUrlEncodedContent([new KeyValuePair<string, string>("q", text)]);
+        using var request = new HttpRequestMessage(HttpMethod.Post, url)
+        {
+            Content = new FormUrlEncodedContent([new KeyValuePair<string, string>("q", text)]),
+        };
         var watch = System.Diagnostics.Stopwatch.StartNew();
-        using var response = await Http.Client.PostAsync(url, content, ct);
-        Util.Log.Info($"Google: response read in {watch.ElapsedMilliseconds} ms");
+        // Headers only: the body is read below, timed, to tell waiting for the network from
+        // the app's own slowness (once that took 7 s for a 1 KB body right after the headers).
+        using var response = await Http.Client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
+        Util.Log.Info($"Google: headers at {watch.ElapsedMilliseconds} ms");
         response.EnsureSuccessStatusCode();
-        var json = await response.Content.ReadAsStringAsync(ct);
+        var json = await Http.ReadBodyAsync(response, "Google", watch, ct);
         Util.Log.Info($"Google: body {json.Length} chars at {watch.ElapsedMilliseconds} ms");
         return json;
     }

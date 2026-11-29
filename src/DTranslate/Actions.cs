@@ -48,7 +48,7 @@ internal sealed class Actions
         }
         _running = true;
         var watch = System.Diagnostics.Stopwatch.StartNew();
-        var stats = Log.IsEnabled ? ProcessStats.Take() : default;
+        var stats = Log.IsEnabled ? ProcessStats.Take(withHardFaults: true) : default;
         Log.Info($"{action}: started, foreground window {Log.Window(Win32.GetForegroundWindow())}");
         try
         {
@@ -66,7 +66,7 @@ internal sealed class Actions
         finally
         {
             _running = false;
-            if (Log.IsEnabled) Log.Info($"{action}: finished in {watch.ElapsedMilliseconds} ms; {ProcessStats.Take().Since(stats)}");
+            if (Log.IsEnabled) Log.Info($"{action}: finished in {watch.ElapsedMilliseconds} ms; {ProcessStats.Take(withHardFaults: true).Since(stats)}");
         }
     }
 
@@ -115,12 +115,15 @@ internal sealed class Actions
         var watch = System.Diagnostics.Stopwatch.StartNew();
         _loading?.Start();
         Log.Info($"Loading bar shown in {watch.ElapsedMilliseconds} ms; translating {text.Length} chars with {translator}");
+        // The first translation after Windows starts can take seconds; this says on what.
+        var waiting = WaitReporter.Start("Translation");
         try
         {
             return await _translations.TranslateAsync(text, translator, CancellationToken.None);
         }
         finally
         {
+            waiting?.Dispose();
             _loading?.Stop();
             Log.Info($"Loading bar hidden after {watch.ElapsedMilliseconds} ms");
         }

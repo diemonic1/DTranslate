@@ -88,6 +88,41 @@ internal static class Http
         }
     }
 
+    /// <summary>
+    /// Reads the body as text, logging when each piece arrived (sizes and times only): a long gap
+    /// before a piece is the network, a long gap with no piece missing is the app itself.
+    /// </summary>
+    public static async Task<string> ReadBodyAsync(HttpResponseMessage response, string service, Stopwatch watch, CancellationToken ct)
+    {
+        var started = watch.ElapsedMilliseconds;
+        await using var stream = await response.Content.ReadAsStreamAsync(ct);
+        Log.Info($"{service}: body stream open at {watch.ElapsedMilliseconds} ms (+{watch.ElapsedMilliseconds - started} ms)");
+        using var body = new MemoryStream();
+        var buffer = new byte[16 * 1024];
+        var pieces = new List<string>();
+        var last = watch.ElapsedMilliseconds;
+        int read;
+        while ((read = await stream.ReadAsync(buffer, ct)) > 0)
+        {
+            body.Write(buffer, 0, read);
+            var now = watch.ElapsedMilliseconds;
+            pieces.Add($"{read} B +{now - last} ms");
+            last = now;
+        }
+        var end = watch.ElapsedMilliseconds;
+        pieces.Add($"end +{end - last} ms");
+        Log.Info($"{service}: body {body.Length} bytes read in {end - started} ms, thread {Environment.CurrentManagedThreadId}: {string.Join(", ", pieces)}");
+        return BodyEncoding(response).GetString(body.GetBuffer(), 0, (int)body.Length);
+    }
+
+    private static System.Text.Encoding BodyEncoding(HttpResponseMessage response)
+    {
+        var charset = response.Content.Headers.ContentType?.CharSet?.Trim('"');
+        if (string.IsNullOrEmpty(charset)) return System.Text.Encoding.UTF8;
+        try { return System.Text.Encoding.GetEncoding(charset); }
+        catch (ArgumentException) { return System.Text.Encoding.UTF8; }
+    }
+
     // Hosts being warmed right now: the translator and the dictionary may share one.
     private static readonly HashSet<string> Warming = new();
 
