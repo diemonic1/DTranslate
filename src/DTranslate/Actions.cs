@@ -140,6 +140,7 @@ internal sealed class Actions
         }
 
         TranslationOutcome outcome;
+        using var clicks = new ClickWatcher();
         try
         {
             outcome = await TranslateWithIndicatorAsync(text, _settings.Current.Translator);
@@ -147,6 +148,15 @@ internal sealed class Actions
         catch (TranslationException e)
         {
             Report(Loc.T("actions.translationFailed"), e.Message);
+            return;
+        }
+
+        // A click while waiting has moved the caret and dropped the selection: pasting now would
+        // put the translation next to the text. Show it instead; the popup can still replace.
+        if (clicks.Clicked)
+        {
+            Log.Info("Replace: the mouse was clicked while translating, showing the popup instead of pasting");
+            _popup?.ShowResult(text, outcome, source);
             return;
         }
 

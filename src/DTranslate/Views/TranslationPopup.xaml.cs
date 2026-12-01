@@ -59,6 +59,12 @@ public partial class TranslationPopup : Window
     private ContextMenu? _dictionaryMenu;
     private int _dictionaryProbeRound;
 
+    // Languages picked in the header for this popup only (null: automatic, as usual). A new text
+    // or closing the popup forgets them.
+    private string? _sourceOverride;
+    private string? _targetOverride;
+    private ContextMenu? _languageMenu;
+
     // Over a fullscreen game the popup is put back on top now and then (see KeepAboveFullScreen).
     private readonly System.Windows.Threading.DispatcherTimer _keepOnTop = new() { Interval = TimeSpan.FromMilliseconds(250) };
 
@@ -114,7 +120,7 @@ public partial class TranslationPopup : Window
     public async Task PrewarmAsync()
     {
         _warming = true;
-        DirectionText.Text = "…";
+        ShowStatus("…");
         ShowTranslator();
         try
         {
@@ -131,6 +137,7 @@ public partial class TranslationPopup : Window
     {
         _textAnchor = textBounds;
         _pending?.Cancel();
+        ForgetChosenLanguages();
         _sourceText = text;
         _sourceWindow = sourceWindow;
         _translator = outcome.TranslatorName == "DeepL" ? TranslatorKind.DeepL : TranslatorKind.Google;
@@ -147,6 +154,7 @@ public partial class TranslationPopup : Window
     {
         _textAnchor = textBounds;
         _pending?.Cancel();
+        ForgetChosenLanguages();
         _sourceText = text;
         _sourceWindow = sourceWindow;
         _translator = translator;
@@ -163,10 +171,11 @@ public partial class TranslationPopup : Window
     {
         _textAnchor = null;
         _pending?.Cancel();
+        ForgetChosenLanguages();
         _sourceText = "";
         _translation = null;
         _outcome = null;
-        DirectionText.Text = "DTranslate";
+        ShowStatus("DTranslate");
         TranslatorButton.Visibility = Visibility.Collapsed;
         DictionaryButton.Visibility = Visibility.Collapsed;
         Progress.Visibility = Visibility.Collapsed;
@@ -243,7 +252,7 @@ public partial class TranslationPopup : Window
     private bool OnMouseDownAnywhere(Win32.POINT point)
     {
         // The open translator menu lies outside the popup; it closes itself on a click elsewhere.
-        if (!IsVisible || _serviceMenu?.IsOpen == true || _dictionaryMenu?.IsOpen == true) return false;
+        if (!IsVisible || _serviceMenu?.IsOpen == true || _dictionaryMenu?.IsOpen == true || _languageMenu?.IsOpen == true) return false;
         if (Win32.GetWindowRect(_hwnd, out var rect) &&
             point.X >= rect.Left && point.X < rect.Right && point.Y >= rect.Top && point.Y < rect.Bottom)
             return false;
@@ -279,8 +288,11 @@ public partial class TranslationPopup : Window
         _outcome = outcome;
         ShowTranslator();
         ShowDictionaryService();
-        DirectionText.Text = $"{Languages.Name(outcome.Source)} → {Languages.Name(outcome.Target)}" +
-                             (outcome.FromCache ? " · " + Loc.T("popup.fromCache") : "");
+        SourceLanguageButton.Content = Languages.Name(outcome.Source);
+        TargetLanguageButton.Content = Languages.Name(outcome.Target);
+        CacheNote.Text = outcome.FromCache ? " · " + Loc.T("popup.fromCache") : "";
+        DirectionText.Visibility = Visibility.Collapsed;
+        DirectionPanel.Visibility = Visibility.Visible;
         ResultBox.Text = outcome.Text;
         ResultBox.ScrollToHome();
         SetActionsEnabled(true);
@@ -293,7 +305,7 @@ public partial class TranslationPopup : Window
         _outcome = null;
         ShowTranslator();
         ShowDictionaryService();
-        DirectionText.Text = Loc.T("popup.error");
+        ShowStatus(Loc.T("popup.error"));
         ResultBox.Text = message;
         SetActionsEnabled(false);
         HideDictionary();
@@ -464,20 +476,25 @@ public partial class TranslationPopup : Window
         return block;
     }
 
-    /// <summary>Translates again with the other translator (the switch in the header), bypassing the cache.</summary>
+    /// <summary>
+    /// Translates again, bypassing the cache: with the other translator (the switch in the header)
+    /// or in the languages picked in the header.
+    /// </summary>
     private async Task RetranslateAsync()
     {
         _pending?.Cancel();
         var cts = _pending = new CancellationTokenSource();
 
         ShowTranslator();
-        DirectionText.Text = Loc.T("popup.translating");
+        ShowStatus(Loc.T("popup.translating"));
         Progress.Visibility = Visibility.Visible;
         SetActionsEnabled(false);
 
         try
         {
-            var outcome = await _translations.TranslateAsync(_sourceText, _translator, cts.Token, useCache: false);
+            var outcome = _sourceOverride is null && _targetOverride is null
+                ? await _translations.TranslateAsync(_sourceText, _translator, cts.Token, useCache: false)
+                : await _translations.TranslateInDirectionAsync(_sourceText, _translator, _sourceOverride, _targetOverride, cts.Token);
             if (cts.IsCancellationRequested) return;
             DisplayOutcome(outcome);
         }
@@ -512,6 +529,7 @@ public partial class TranslationPopup : Window
         ResultBox.ClearSelection();
         if (_serviceMenu is not null) _serviceMenu.IsOpen = false;
         if (_dictionaryMenu is not null) _dictionaryMenu.IsOpen = false;
+        ForgetChosenLanguages();
         Hide();
         Win32.SetWindowPos(_hwnd, 0, -32000, -32000, 0, 0, Win32.SWP_NOSIZE | Win32.SWP_NOZORDER | Win32.SWP_NOACTIVATE);
     }
@@ -531,6 +549,7 @@ public partial class TranslationPopup : Window
         }
         // The direction is only a note: as small and faint as the dictionary's source line.
         DirectionText.FontSize = Math.Max(ResultBox.FontSize - 2, 10) - 1;
+        SourceLanguageButton.FontSize = TargetLanguageButton.FontSize = DirectionArrow.FontSize = CacheNote.FontSize = DirectionText.FontSize;
         BackgroundLayer.Opacity = AppSettings.ClampOpacity(_settings.Current.BackgroundOpacity) / 100.0;
     }
 
@@ -634,6 +653,76 @@ public partial class TranslationPopup : Window
         if (_settings.Current.Dictionary != kind) _settings.Update(s => s.Dictionary = kind);
         ShowDictionaryService();
         if (_outcome is not null) _ = LookUpWordAsync(_outcome);
+    }
+
+    // ---- Languages --------------------------------------------------------------------------
+
+    /// <summary>A status in the header in place of the direction: translating, an error, a message.</summary>
+    private void ShowStatus(string text)
+    {
+        DirectionText.Text = text;
+        DirectionText.Visibility = Visibility.Visible;
+        DirectionPanel.Visibility = Visibility.Collapsed;
+    }
+
+    /// <summary>Back to automatic languages: for a new text, and when the popup closes.</summary>
+    private void ForgetChosenLanguages()
+    {
+        _sourceOverride = null;
+        _targetOverride = null;
+        if (_languageMenu is not null) _languageMenu.IsOpen = false;
+    }
+
+    private void SourceLanguage_Click(object sender, RoutedEventArgs e) =>
+        OpenLanguageMenu(SourceLanguageButton, _outcome?.Source, code =>
+        {
+            _sourceOverride = code;
+            _ = RetranslateAsync();
+        });
+
+    private void TargetLanguage_Click(object sender, RoutedEventArgs e) =>
+        OpenLanguageMenu(TargetLanguageButton, _outcome?.Target, code =>
+        {
+            _targetOverride = code;
+            _ = RetranslateAsync();
+        });
+
+    /// <summary>
+    /// The languages to pick from: the two from the settings first, a line, then all the others.
+    /// The one shown now is in bold; picking it changes nothing.
+    /// </summary>
+    private void OpenLanguageMenu(Button button, string? current, Action<string> select)
+    {
+        if (_outcome is null || _sourceText.Length == 0) return;
+        if (_languageMenu is not null) _languageMenu.IsOpen = false;
+        var menu = _languageMenu = new ContextMenu { PlacementTarget = button, Placement = PlacementMode.Bottom };
+
+        var settings = _settings.Current;
+        var favourites = new[] { settings.MainLanguage, settings.AlternateLanguage }
+            .Where(c => !string.IsNullOrEmpty(c))
+            .DistinctBy(Languages.Base)
+            .ToList();
+        void Add(string code)
+        {
+            var item = new MenuItem
+            {
+                Header = Languages.Name(code),
+                FontWeight = Languages.Same(code, current) ? FontWeights.SemiBold : FontWeights.Normal,
+            };
+            item.Click += (_, _) =>
+            {
+                if (Languages.Same(code, current)) return;
+                Log.Info($"Popup: language chosen by hand, {(ReferenceEquals(button, SourceLanguageButton) ? "from" : "into")} {code}");
+                select(code);
+            };
+            menu.Items.Add(item);
+        }
+
+        foreach (var code in favourites) Add(code);
+        if (favourites.Count > 0) menu.Items.Add(new Separator());
+        foreach (var language in Languages.Selectable)
+            if (!favourites.Any(f => Languages.Same(f, language.Code))) Add(language.Code);
+        menu.IsOpen = true;
     }
 
     private void Pin_Click(object sender, RoutedEventArgs e) => SetPinned(!_pinned);

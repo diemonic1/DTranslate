@@ -75,6 +75,27 @@ internal sealed class TranslationService
     }
 
     /// <summary>
+    /// Translates in a direction the user picked in the popup: <paramref name="source"/> null means
+    /// detect it, <paramref name="target"/> null means the usual target for that source. Not cached:
+    /// the choice is for this popup only, and the next translation of the same text is automatic again.
+    /// </summary>
+    public async Task<TranslationOutcome> TranslateInDirectionAsync(string text, TranslatorKind kind, string? source, string? target, CancellationToken ct)
+    {
+        var settings = _settings.Current;
+        var translator = Get(kind);
+        var trimmed = text.Trim();
+        var watch = Stopwatch.StartNew();
+
+        target ??= source is not null
+            ? DirectionResolver.RequiredTarget(source, settings.MainLanguage, settings.AlternateLanguage)
+            : DirectionResolver.GuessTarget(trimmed, settings.MainLanguage, settings.AlternateLanguage);
+        var result = await translator.TranslateAsync(trimmed, source, target, ct);
+        var detected = source ?? result.DetectedLanguage;
+        Log.Info($"{translator.Name}: {detected ?? "?"} -> {target} (chosen in the popup) in {watch.ElapsedMilliseconds} ms");
+        return new TranslationOutcome(result.Text.Trim(), detected, target, translator.Name);
+    }
+
+    /// <summary>
     /// Wraps a translation in the whitespace the original selection had, so replacing
     /// "word " keeps the trailing space and a line keeps its line break.
     /// </summary>

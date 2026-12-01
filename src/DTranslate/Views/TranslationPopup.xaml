@@ -53,6 +53,28 @@
             <Setter Property="Fill" Value="{DynamicResource TextFillColorPrimaryBrush}" />
             <Setter Property="Opacity" Value="0.35" />
         </Style>
+        <!-- A language in the header: faint grey text like the rest of it, bright under the mouse. -->
+        <Style x:Key="LanguageButton" TargetType="Button">
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Opacity" Value="0.6" />
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border Background="Transparent">
+                            <ContentPresenter VerticalAlignment="Center" />
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Opacity" Value="1" />
+                    <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
         <Style x:Key="Glyph" TargetType="TextBlock">
             <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets" />
             <Setter Property="FontSize" Value="11" />
@@ -112,9 +134,22 @@
                         </Grid>
                     </Button>
                 </StackPanel>
-                <TextBlock x:Name="DirectionText" VerticalAlignment="Center" Margin="2,0,12,0"
-                           TextTrimming="CharacterEllipsis" Opacity="0.6"
-                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                <Grid VerticalAlignment="Center" Margin="2,0,12,0">
+                    <!-- A status instead of a direction: translating, an error, a message. -->
+                    <TextBlock x:Name="DirectionText" VerticalAlignment="Center"
+                               TextTrimming="CharacterEllipsis" Opacity="0.6"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                    <!-- The direction of a translation: each language opens a menu to translate
+                         from or into another one, for as long as the popup stays open. -->
+                    <StackPanel x:Name="DirectionPanel" Orientation="Horizontal" VerticalAlignment="Center" Visibility="Collapsed">
+                        <Button x:Name="SourceLanguageButton" Style="{StaticResource LanguageButton}" Click="SourceLanguage_Click" />
+                        <TextBlock x:Name="DirectionArrow" Text=" → " VerticalAlignment="Center" Opacity="0.6"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                        <Button x:Name="TargetLanguageButton" Style="{StaticResource LanguageButton}" Click="TargetLanguage_Click" />
+                        <TextBlock x:Name="CacheNote" VerticalAlignment="Center" Opacity="0.6"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                    </StackPanel>
+                </Grid>
             </DockPanel>
 
             <!-- As wide as the header, i.e. the window as it is: the indeterminate animation keeps

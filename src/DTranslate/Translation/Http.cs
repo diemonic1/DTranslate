@@ -20,11 +20,17 @@ internal static class Http
         var handler = new SocketsHttpHandler
         {
             AutomaticDecompression = DecompressionMethods.All,
-            ConnectTimeout = TimeSpan.FromSeconds(5),
+            // Through a VPN's local proxy, opening the tunnel has taken over 5 s right after the
+            // computer started; cutting it off then only meant starting over on the fallback host.
+            ConnectTimeout = TimeSpan.FromSeconds(12),
             PooledConnectionIdleTimeout = TimeSpan.FromMinutes(5),
             PooledConnectionLifetime = TimeSpan.FromMinutes(15),
             UseCookies = false,
+            // The system proxy is still used, but the tunnel through it is opened in ConnectAsync,
+            // so its time shows in the log apart from the server's.
+            UseProxy = false,
             ConnectCallback = ConnectAsync,
+            PlaintextStreamFilter = AfterTls,
         };
         var client = new HttpClient(new LoggingHandler(handler)) { Timeout = TimeSpan.FromSeconds(15) };
         client.DefaultRequestHeaders.UserAgent.ParseAdd(UserAgent);
@@ -32,10 +38,108 @@ internal static class Http
         return client;
     }
 
-    /// <summary>The default connection, with DNS and TCP connect timed for the log.</summary>
+    /// <summary>
+    /// Opens the connection, through the system proxy if there is one (a VPN client often sets
+    /// itself as one), timing each step for the log: DNS, TCP, and the proxy's CONNECT, which
+    /// covers the proxy reaching the server. TLS and the server's answer come after, in the request.
+    /// </summary>
     private static async ValueTask<Stream> ConnectAsync(SocketsHttpConnectionContext context, CancellationToken ct)
     {
-        var endpoint = context.DnsEndPoint;
+        var stream = await OpenAsync(context, ct);
+        ConnectedAt.AddOrUpdate(context.InitialRequestMessage, Stopwatch.StartNew());
+        return stream;
+    }
+
+    // When each new connection was ready for TLS, by the request it was opened for.
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<HttpRequestMessage, Stopwatch> ConnectedAt = new();
+
+    /// <summary>
+    /// Called once TLS is up: logs how long the handshake took. Through a proxy that answers
+    /// CONNECT at once (as a VPN client's usually does), this is also when the proxy reaches the server.
+    /// </summary>
+    private static ValueTask<Stream> AfterTls(SocketsHttpPlaintextStreamFilterContext context, CancellationToken ct)
+    {
+        if (context.InitialRequestMessage is { } request && ConnectedAt.TryGetValue(request, out var watch))
+        {
+            ConnectedAt.Remove(request);
+            if (request.RequestUri is { Scheme: "https" } uri)
+                Log.Info($"HTTP: TLS with {uri.Host} in {watch.ElapsedMilliseconds} ms");
+        }
+        return ValueTask.FromResult(context.PlaintextStream);
+    }
+
+    private static async Task<Stream> OpenAsync(SocketsHttpConnectionContext context, CancellationToken ct)
+    {
+        var target = context.DnsEndPoint;
+        var proxy = ProxyFor(context.InitialRequestMessage.RequestUri);
+        if (proxy is null) return new NetworkStream(await ConnectTcpAsync(target.Host, target.Port, ct), ownsSocket: true);
+
+        var socket = await ConnectTcpAsync(proxy.Host, proxy.Port, ct, $" (proxy for {target.Host})");
+        var stream = new NetworkStream(socket, ownsSocket: true);
+        var watch = Stopwatch.StartNew();
+        try
+        {
+            var authority = $"{target.Host}:{target.Port}";
+            var request = $"CONNECT {authority} HTTP/1.1\r\nHost: {authority}\r\nUser-Agent: {UserAgent}\r\nProxy-Connection: keep-alive\r\n\r\n";
+            await stream.WriteAsync(System.Text.Encoding.ASCII.GetBytes(request), ct);
+            var status = await ReadProxyAnswerAsync(stream, ct);
+            if (status is < 200 or > 299)
+                throw new HttpRequestException($"The proxy answered CONNECT with {status}", null, (HttpStatusCode)status);
+            Log.Info($"HTTP: tunnel to {authority} through proxy {proxy.Host}:{proxy.Port} open in {watch.ElapsedMilliseconds} ms");
+            return stream;
+        }
+        catch (Exception e)
+        {
+            Log.Error($"HTTP: tunnel to {target.Host}:{target.Port} through proxy {proxy.Host}:{proxy.Port} failed after {watch.ElapsedMilliseconds} ms", e);
+            await stream.DisposeAsync();
+            throw;
+        }
+    }
+
+    /// <summary>The system proxy for <paramref name="uri"/>, or null to connect directly.</summary>
+    private static Uri? ProxyFor(Uri? uri)
+    {
+        if (uri is null) return null;
+        try
+        {
+            var proxy = HttpClient.DefaultProxy;
+            if (proxy.IsBypassed(uri)) return null;
+            var address = proxy.GetProxy(uri);
+            return address is null || address == uri ? null : address;
+        }
+        catch (Exception e)
+        {
+            Log.Error("HTTP: the system proxy could not be read, connecting directly", e);
+            return null;
+        }
+    }
+
+    /// <summary>Reads the proxy's answer up to the blank line and returns its status code.</summary>
+    private static async Task<int> ReadProxyAnswerAsync(Stream stream, CancellationToken ct)
+    {
+        // The proxy sends nothing after its answer until the client speaks (TLS), so reading in
+        // blocks cannot take bytes that belong to the tunnel.
+        var buffer = new byte[8192];
+        var length = 0;
+        while (true)
+        {
+            if (length == buffer.Length) throw new HttpRequestException("The proxy's answer to CONNECT is too long");
+            var read = await stream.ReadAsync(buffer.AsMemory(length), ct);
+            if (read == 0) throw new HttpRequestException("The proxy closed the connection instead of answering CONNECT");
+            length += read;
+            var text = System.Text.Encoding.ASCII.GetString(buffer, 0, length);
+            if (!text.Contains("\r\n\r\n")) continue;
+            var parts = text.Split(' ', 3);
+            return parts.Length >= 2 && int.TryParse(parts[1], out var status)
+                ? status
+                : throw new HttpRequestException("The proxy's answer to CONNECT is not HTTP");
+        }
+    }
+
+    /// <summary>A TCP connection with DNS and connect timed for the log.</summary>
+    private static async Task<Socket> ConnectTcpAsync(string host, int port, CancellationToken ct, string note = "")
+    {
+        var endpoint = new DnsEndPoint(host, port);
         var watch = Stopwatch.StartNew();
         IPAddress[] addresses;
         try
@@ -52,8 +156,8 @@ internal static class Http
         try
         {
             await socket.ConnectAsync(addresses, endpoint.Port, ct);
-            Log.Info($"HTTP: connected to {endpoint.Host}:{endpoint.Port} ({socket.RemoteEndPoint}): DNS {dns} ms, TCP {watch.ElapsedMilliseconds - dns} ms");
-            return new NetworkStream(socket, ownsSocket: true);
+            Log.Info($"HTTP: connected to {endpoint.Host}:{endpoint.Port}{note} ({socket.RemoteEndPoint}): DNS {dns} ms, TCP {watch.ElapsedMilliseconds - dns} ms");
+            return socket;
         }
         catch (Exception e)
         {
