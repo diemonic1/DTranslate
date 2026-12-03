@@ -62,8 +62,31 @@ internal static class Log
         }
     }
 
-    public static void Error(string message, Exception exception) =>
-        Info($"{message}: {exception.GetType().Name}: {exception.Message}");
+    /// <summary>
+    /// The exception with the whole chain of its causes: "The SSL connection could not be
+    /// established" says nothing until the inner one says why.
+    /// </summary>
+    public static void Error(string message, Exception exception)
+    {
+        var text = new System.Text.StringBuilder($"{message}: {Describe(exception)}");
+        var depth = 0;
+        for (var inner = exception.InnerException; inner is not null && depth < 8; inner = inner.InnerException, depth++)
+            text.Append(" <- ").Append(Describe(inner));
+        Info(text.ToString());
+    }
+
+    private static string Describe(Exception e)
+    {
+        var code = e switch
+        {
+            System.Net.Sockets.SocketException s => $" [socket error {s.SocketErrorCode}]",
+            System.ComponentModel.Win32Exception w => $" [0x{w.NativeErrorCode:X8}]",
+            // COR_E_EXCEPTION and COR_E_SYSTEM are the generic defaults: they say nothing.
+            _ when e.HResult is not 0 and not unchecked((int)0x80131500) and not unchecked((int)0x80131501) => $" [HRESULT 0x{e.HResult:X8}]",
+            _ => "",
+        };
+        return $"{e.GetType().Name}: {e.Message}{code}";
+    }
 
     /// <summary>The wall-clock time of a <see cref="Environment.TickCount"/> value, e.g. a message's post time.</summary>
     public static DateTime FromTicks(int tickCount) => DateTime.Now.AddMilliseconds(tickCount - Environment.TickCount);

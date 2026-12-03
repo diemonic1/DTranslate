@@ -131,6 +131,9 @@ public partial class App : Application
         {
             SelectionLocator.Warm();
             var code = Task.Run(WarmUpShortcutCode);
+            // Not awaited: the shortcuts do not need it, it only must be done before Defender
+            // updates (see AssemblyPreloader).
+            _ = Task.Run(AssemblyPreloader.Run);
             await _popup.PrewarmAsync();
             Log.Info($"Warm-up: popup rendered in {watch.ElapsedMilliseconds} ms");
             await _loading.PrewarmAsync();

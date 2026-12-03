@@ -50,6 +50,7 @@ internal static unsafe partial class ThreadStack
         var frames = stackalloc ulong[MaxFrames];
         var count = 0;
         uint suspendedBefore;
+        ulong topRsp = 0;
         var context = (byte*)NativeMemory.AlignedAlloc(ContextSize, 16);
         try
         {
@@ -62,6 +63,7 @@ internal static unsafe partial class ThreadStack
             try
             {
                 if (!GetThreadContext(handle, context)) return "stack: GetThreadContext failed";
+                topRsp = *(ulong*)(context + RspOffset);
                 while (count < MaxFrames)
                 {
                     var rip = *(ulong*)(context + RipOffset);
@@ -93,13 +95,64 @@ internal static unsafe partial class ThreadStack
             CloseHandle(handle);
         }
 
-        var text = new StringBuilder($"suspended by others: {suspendedBefore}; stack: ");
+        var text = new StringBuilder($"suspended by others: {suspendedBefore}; ");
+        // Waiting on a file (opening it, or reading what it is): which one. The thread is still
+        // inside the call, so its stack still holds the path it passed.
+        if (count > 0 && Describe(frames[0]) is var top && top.Contains("File", StringComparison.Ordinal))
+            text.Append($"file: {FindPathOnStack(topRsp) ?? "not found on the stack"}; ");
+        text.Append("stack: ");
         for (var i = 0; i < count; i++)
         {
             if (i > 0) text.Append(" <- ");
             text.Append(Describe(frames[i]));
         }
         return text.ToString();
+    }
+
+    /// <summary>
+    /// Looks through the top of a waiting thread's stack for a pointer to a file path ("\??\C:\…"
+    /// as the system passes it, or "C:\…"). All memory is read with ReadProcessMemory, which fails
+    /// on a bad address instead of crashing.
+    /// </summary>
+    private static string? FindPathOnStack(ulong rsp)
+    {
+        const int StackBytes = 16 * 1024;
+        const int PathBytes = 1040; // 520 characters
+        if (rsp == 0) return null;
+        var process = GetCurrentProcess();
+        // Page by page: the stack may end before 16 KB, and a read across its end fails as a whole.
+        var stack = new byte[StackBytes];
+        var page = new byte[4096];
+        var stackRead = 0;
+        while (stackRead < StackBytes &&
+               ReadProcessMemory(process, (nint)(rsp + (ulong)stackRead), page, page.Length, out var got) && got > 0)
+        {
+            Array.Copy(page, 0, stack, stackRead, (int)got);
+            stackRead += (int)got;
+        }
+        if (stackRead < 8) return null;
+
+        var target = new byte[PathBytes];
+        string? dosPath = null;
+        for (var offset = 0; offset + 8 <= stackRead; offset += 8)
+        {
+            var value = BitConverter.ToUInt64(stack, offset);
+            if (value < 0x10000 || value > 0x7FFF_FFFF_FFFF) continue;
+            if (!ReadProcessMemory(process, (nint)value, target, 16, out var got) || got < 16) continue;
+            var start = new string(MemoryMarshal.Cast<byte, char>(target.AsSpan(0, 16)));
+            var ntPath = start.StartsWith(@"\??\", StringComparison.Ordinal);
+            var driveLetter = char.IsAsciiLetter(start[0]) && start[1] == ':' && start[2] == '\\';
+            if (!ntPath && !driveLetter && !start.StartsWith(@"\\", StringComparison.Ordinal)) continue;
+            if (!ReadProcessMemory(process, (nint)value, target, PathBytes, out got) &&
+                !ReadProcessMemory(process, (nint)value, target, 256, out got)) continue;
+            var chars = MemoryMarshal.Cast<byte, char>(target.AsSpan(0, (int)got & ~1));
+            var end = chars.IndexOf('\0');
+            var path = new string(end >= 0 ? chars[..end] : chars);
+            if (path.Length < 4 || path.Any(c => c < ' ')) continue;
+            if (ntPath) return path;
+            dosPath ??= path;
+        }
+        return dosPath;
     }
 
     /// <summary>"module!NearestExport+0x12", "module+0x1234" or "?0x7ff…" (JIT-compiled code).</summary>
@@ -158,6 +211,13 @@ internal static unsafe partial class ThreadStack
 
     [LibraryImport("kernel32.dll")]
     private static partial uint GetCurrentThreadId();
+
+    [LibraryImport("kernel32.dll")]
+    private static partial nint GetCurrentProcess();
+
+    [LibraryImport("kernel32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool ReadProcessMemory(nint process, nint address, [Out] byte[] buffer, nint size, out nint read);
 
     [LibraryImport("kernel32.dll", SetLastError = true)]
     private static partial nint OpenThread(uint access, [MarshalAs(UnmanagedType.Bool)] bool inherit, uint threadId);
