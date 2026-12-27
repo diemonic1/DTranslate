@@ -143,5 +143,27 @@
   "popup.examples": "Exemplos de uso",
   "popup.moreTranslations": "Outras traduções",
   "popup.definitions": "Definições",
-  "popup.dictionarySource": "Dicionário {0} · {1} → {2}"
+  "popup.dictionarySource": "Dicionário {0} · {1} → {2}",
+
+  "settings.updates": "Atualizações",
+  "settings.autoUpdate": "Atualizar automaticamente",
+  "settings.autoUpdateHint": "Ao iniciar, o programa procura uma nova versão e oferece a instalação.",
+  "settings.checkUpdates": "Procurar atualizações",
+
+  "update.checking": "Procurando…",
+  "update.upToDate": "Você tem a versão mais recente.",
+  "update.checkFailed": "Não foi possível procurar atualizações. Verifique a conexão com a internet e tente novamente.",
+  "update.title": "Atualização do DTranslate",
+  "update.available": "O DTranslate {0} está disponível",
+  "update.current": "Versão instalada: {0}",
+  "update.released": "lançada em {0}",
+  "update.install": "Instalar",
+  "update.later": "Mais tarde",
+  "update.downloading": "Baixando… {0}%",
+  "update.installing": "Instalando…",
+  "update.openPage": "Abrir a página da versão",
+  "update.badPackage": "O arquivo baixado está danificado ou não contém uma versão mais recente.",
+  "update.noPackage": "Esta versão não tem um arquivo zip.",
+  "update.noAccess": "Sem permissão para alterar arquivos na pasta do programa. Baixe a atualização e substitua o arquivo manualmente.",
+  "update.installFailed": "Não foi possível instalar a atualização: {0}"
 }

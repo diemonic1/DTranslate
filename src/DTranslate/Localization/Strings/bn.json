@@ -143,5 +143,27 @@
   "popup.examples": "ব্যবহারের উদাহরণ",
   "popup.moreTranslations": "অন্যান্য অনুবাদ",
   "popup.definitions": "সংজ্ঞা",
-  "popup.dictionarySource": "{0} অভিধান · {1} → {2}"
+  "popup.dictionarySource": "{0} অভিধান · {1} → {2}",
+
+  "settings.updates": "আপডেট",
+  "settings.autoUpdate": "স্বয়ংক্রিয়ভাবে আপডেট করুন",
+  "settings.autoUpdateHint": "চালু হওয়ার সময় প্রোগ্রামটি নতুন সংস্করণ খোঁজে এবং তা ইনস্টল করার প্রস্তাব দেয়।",
+  "settings.checkUpdates": "আপডেট দেখুন",
+
+  "update.checking": "দেখা হচ্ছে…",
+  "update.upToDate": "আপনার কাছে সর্বশেষ সংস্করণ আছে।",
+  "update.checkFailed": "আপডেট দেখা যায়নি। ইন্টারনেট সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।",
+  "update.title": "DTranslate আপডেট",
+  "update.available": "DTranslate {0} পাওয়া যাচ্ছে",
+  "update.current": "ইনস্টল করা সংস্করণ: {0}",
+  "update.released": "প্রকাশ: {0}",
+  "update.install": "ইনস্টল করুন",
+  "update.later": "পরে",
+  "update.downloading": "ডাউনলোড হচ্ছে… {0}%",
+  "update.installing": "ইনস্টল হচ্ছে…",
+  "update.openPage": "রিলিজের পাতা খুলুন",
+  "update.badPackage": "ডাউনলোড করা ফাইলটি নষ্ট, অথবা এর সংস্করণ বর্তমানটির চেয়ে নতুন নয়।",
+  "update.noPackage": "এই রিলিজে কোনো zip ফাইল নেই।",
+  "update.noAccess": "প্রোগ্রামের ফোল্ডারের ফাইল পরিবর্তনের অনুমতি নেই। আপডেট ডাউনলোড করে ফাইলটি নিজে বদলে দিন।",
+  "update.installFailed": "আপডেট ইনস্টল করা যায়নি: {0}"
 }

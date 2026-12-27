@@ -21,6 +21,9 @@
     <ServerGarbageCollection>false</ServerGarbageCollection>
     <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
     <InvariantGlobalization>false</InvariantGlobalization>
+
+    <!-- Where the app looks for a new version; a test build can point to a local server (docs/BUILDING.md). -->
+    <UpdateApiUrl Condition="'$(UpdateApiUrl)' == ''">https://api.github.com/repos/diemonic1/DTranslate/releases/latest</UpdateApiUrl>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(Configuration)' == 'Release'">
@@ -46,6 +49,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="DTranslate.Tests" />
+    <AssemblyMetadata Include="UpdateApiUrl" Value="$(UpdateApiUrl)" />
     <Using Include="System.Net.Http" />
     <Using Include="System.IO" />
   </ItemGroup>

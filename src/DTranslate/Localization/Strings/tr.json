@@ -143,5 +143,27 @@
   "popup.examples": "Kullanım örnekleri",
   "popup.moreTranslations": "Diğer çeviriler",
   "popup.definitions": "Tanımlar",
-  "popup.dictionarySource": "{0} sözlüğü · {1} → {2}"
+  "popup.dictionarySource": "{0} sözlüğü · {1} → {2}",
+
+  "settings.updates": "Güncellemeler",
+  "settings.autoUpdate": "Otomatik güncelle",
+  "settings.autoUpdateHint": "Program açılışta yeni sürüm olup olmadığına bakar ve yüklemeyi önerir.",
+  "settings.checkUpdates": "Güncellemeleri denetle",
+
+  "update.checking": "Denetleniyor…",
+  "update.upToDate": "En son sürümü kullanıyorsunuz.",
+  "update.checkFailed": "Güncellemeler denetlenemedi. İnternet bağlantınızı kontrol edip yeniden deneyin.",
+  "update.title": "DTranslate güncellemesi",
+  "update.available": "DTranslate {0} hazır",
+  "update.current": "Yüklü sürüm: {0}",
+  "update.released": "yayımlanma tarihi: {0}",
+  "update.install": "Yükle",
+  "update.later": "Daha sonra",
+  "update.downloading": "İndiriliyor… %{0}",
+  "update.installing": "Yükleniyor…",
+  "update.openPage": "Sürüm sayfasını aç",
+  "update.badPackage": "İndirilen dosya bozuk veya içindeki sürüm daha yeni değil.",
+  "update.noPackage": "Bu sürümde zip dosyası yok.",
+  "update.noAccess": "Program klasöründeki dosyaları değiştirme izni yok. Güncellemeyi indirip dosyayı kendiniz değiştirin.",
+  "update.installFailed": "Güncelleme yüklenemedi: {0}"
 }

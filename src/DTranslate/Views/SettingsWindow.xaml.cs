@@ -9,6 +9,7 @@ using DTranslate.Localization;
 using DTranslate.Native;
 using DTranslate.Settings;
 using DTranslate.Translation;
+using DTranslate.Updates;
 using DTranslate.Util;
 
 namespace DTranslate.Views;
@@ -29,6 +30,7 @@ public partial class SettingsWindow : Window
     private readonly ServiceEntry<DictionaryKind>[] _dictionaryServices = ServiceEntries.Dictionaries();
     private readonly TranslationService _translations;
     private readonly DictionaryService _dictionaries;
+    private readonly UpdateService _updates;
     private int _probeRound;
     private int _dictionaryProbeRound;
 
@@ -37,11 +39,12 @@ public partial class SettingsWindow : Window
 
     /// <param name="firstRun">The settings opened by themselves on the first launch: say why, and that the program lives in the tray.</param>
     internal SettingsWindow(SettingsStore settings, HotkeyService hotkeys, TranslationService translations,
-        DictionaryService dictionaries, Action exitApp, bool firstRun = false)
+        DictionaryService dictionaries, UpdateService updates, Action exitApp, bool firstRun = false)
     {
         _settings = settings;
         _translations = translations;
         _dictionaries = dictionaries;
+        _updates = updates;
         _hotkeys = hotkeys;
         _exitApp = exitApp;
         InitializeComponent();
@@ -119,6 +122,7 @@ public partial class SettingsWindow : Window
         HideTrayCheck.IsChecked = s.HideTrayIcon;
         CopyOnReplaceCheck.IsChecked = s.CopyOnReplace;
         WriteLogCheck.IsChecked = s.WriteLogNextToExe;
+        AutoUpdateCheck.IsChecked = s.AutoUpdate;
         ColoredIconsCheck.IsChecked = s.ColoredServiceIcons;
         DictionaryButtonCheck.IsChecked = s.ShowDictionaryButton;
         ShowBarColor(s.LoadingBarColor);
@@ -163,6 +167,7 @@ public partial class SettingsWindow : Window
     private void OnLanguageChanged()
     {
         ShowLanguageLists();
+        UpdateStatus.Text = "";
         foreach (var service in _services) service.Relocalize();
         foreach (var service in _dictionaryServices) service.Relocalize();
         foreach (var (box, (action, _)) in _hotkeyBoxes)
@@ -191,6 +196,20 @@ public partial class SettingsWindow : Window
         if (_loading) return;
         // Turned on or off by the app when the setting changes (see App.OnSettingsChanged).
         _settings.Update(s => s.WriteLogNextToExe = WriteLogCheck.IsChecked == true);
+    }
+
+    private void AutoUpdate_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        _settings.Update(s => s.AutoUpdate = AutoUpdateCheck.IsChecked == true);
+    }
+
+    private async void CheckUpdates_Click(object sender, RoutedEventArgs e)
+    {
+        CheckUpdatesButton.IsEnabled = false;
+        UpdateStatus.Text = Loc.T("update.checking");
+        UpdateStatus.Text = await _updates.CheckNowAsync() ?? "";
+        CheckUpdatesButton.IsEnabled = true;
     }
 
     private void OnSettingsChanged(AppSettings settings)

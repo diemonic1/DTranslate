@@ -143,5 +143,27 @@
   "popup.examples": "Exemples d'utilisation",
   "popup.moreTranslations": "Autres traductions",
   "popup.definitions": "Définitions",
-  "popup.dictionarySource": "Dictionnaire {0} · {1} → {2}"
+  "popup.dictionarySource": "Dictionnaire {0} · {1} → {2}",
+
+  "settings.updates": "Mises à jour",
+  "settings.autoUpdate": "Mettre à jour automatiquement",
+  "settings.autoUpdateHint": "Au démarrage, le programme cherche une nouvelle version et propose de l’installer.",
+  "settings.checkUpdates": "Rechercher des mises à jour",
+
+  "update.checking": "Recherche…",
+  "update.upToDate": "Vous avez la dernière version.",
+  "update.checkFailed": "Impossible de rechercher des mises à jour. Vérifiez la connexion Internet et réessayez.",
+  "update.title": "Mise à jour de DTranslate",
+  "update.available": "DTranslate {0} est disponible",
+  "update.current": "Version installée : {0}",
+  "update.released": "publiée le {0}",
+  "update.install": "Installer",
+  "update.later": "Plus tard",
+  "update.downloading": "Téléchargement… {0} %",
+  "update.installing": "Installation…",
+  "update.openPage": "Ouvrir la page de la version",
+  "update.badPackage": "Le fichier téléchargé est endommagé ou ne contient pas de version plus récente.",
+  "update.noPackage": "Cette version ne contient pas de fichier zip.",
+  "update.noAccess": "Impossible de modifier les fichiers du dossier du programme : autorisation refusée. Téléchargez la mise à jour et remplacez le fichier vous-même.",
+  "update.installFailed": "Impossible d’installer la mise à jour : {0}"
 }

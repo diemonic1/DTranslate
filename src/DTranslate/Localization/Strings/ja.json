@@ -143,5 +143,27 @@
   "popup.examples": "用例",
   "popup.moreTranslations": "その他の訳語",
   "popup.definitions": "定義",
-  "popup.dictionarySource": "{0} 辞書 · {1} → {2}"
+  "popup.dictionarySource": "{0} 辞書 · {1} → {2}",
+
+  "settings.updates": "更新",
+  "settings.autoUpdate": "自動更新",
+  "settings.autoUpdateHint": "起動時に新しいバージョンを確認し、インストールするかどうかをお知らせします。",
+  "settings.checkUpdates": "更新を確認",
+
+  "update.checking": "確認中…",
+  "update.upToDate": "最新バージョンです。",
+  "update.checkFailed": "更新を確認できませんでした。インターネット接続を確認して、もう一度お試しください。",
+  "update.title": "DTranslate の更新",
+  "update.available": "DTranslate {0} が利用可能です",
+  "update.current": "現在のバージョン：{0}",
+  "update.released": "公開日：{0}",
+  "update.install": "インストール",
+  "update.later": "後で",
+  "update.downloading": "ダウンロード中… {0}%",
+  "update.installing": "インストール中…",
+  "update.openPage": "リリースページを開く",
+  "update.badPackage": "ダウンロードしたファイルが壊れているか、現在より新しいバージョンではありません。",
+  "update.noPackage": "このリリースには zip ファイルがありません。",
+  "update.noAccess": "プログラムのフォルダーのファイルを変更する権限がありません。更新をダウンロードして、手動でファイルを置き換えてください。",
+  "update.installFailed": "更新をインストールできませんでした：{0}"
 }

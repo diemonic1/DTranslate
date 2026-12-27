@@ -1,128 +1,74 @@
 # DTranslate
 
-Лёгкий переводчик для Windows, работает из трея. Переписанный на C# / .NET 9 + WPF вариант QTranslate (Kotlin/Swing).
+**Select text in any Windows program, press a shortcut, read the translation right above it.**
 
-## Горячие клавиши (по умолчанию)
+DTranslate is a small translator that lives in the system tray. There is no window to switch to and nothing to paste: it works where your text already is, whether that is a browser, a messenger, a document or a borderless game.
 
-| Сочетание | Что делает |
+**[Download the latest version](https://github.com/diemonic1/DTranslate/releases/latest)** · Windows 10/11, 64-bit · one exe, no installation, no .NET needed
+
+## Why DTranslate
+
+- **Translate without leaving your program.** The popup opens above the selected text without covering it, and the selection stays in place.
+- **Replace text in one keystroke.** Write in your own language, press the shortcut, and the text turns into its translation.
+- **Fix the wrong keyboard layout.** `ghbdtn` becomes `привет`, and the system layout switches with it.
+- **A dictionary for single words.** Other translations, definitions and usage examples appear under the translation.
+- **Your clipboard stays yours.** What you copied earlier is still there after a translation.
+- **No accounts or keys.** Google Translate and DeepL both work right away; your own DeepL API key is optional.
+- **Ready when you press the shortcut.** Everything is loaded at startup, and recent translations are repeated instantly.
+
+## Shortcuts
+
+| Shortcut | What it does |
 |---|---|
-| Ctrl+Space | Окно с переводом выделенного текста |
-| Ctrl+Alt+Space | Заменить выделенный текст переводом |
-| Ctrl+Q | Исправить раскладку выделенного текста (`ghbdtn` → `привет`) и переключить раскладку в системе |
+| **Ctrl+Space** | Show the translation of the selected text |
+| **Ctrl+Alt+Space** | Replace the selected text with its translation |
+| **Ctrl+Q** | Fix the keyboard layout of the selected text |
 
-Направление перевода выбирается автоматически: на русский, а русский текст — на английский.
-Оба языка меняются в настройках.
+All of them can be changed in the settings.
 
-Пока идёт перевод, под курсором видна тонкая полоска загрузки (и при исправлении раскладки текста длиннее 10 символов). Её цвет (по умолчанию белый) выбирается в настройках: готовый или любой свой на палитре или кодом HEX.
+The direction is chosen for you: text is translated into your main language, and text already in that language goes into the second one. By default these are Russian and English; pick your own in the settings.
 
-Последние 20 переводов хранятся в памяти и работают в обе стороны: после «hello» → «привет»
-запрос «привет» сразу вернёт «hello» без обращения к переводчику. В окне такой перевод помечен «из кеша».
+## Features
 
-Где показывать окно перевода, выбирается в настройках:
-- **Над текстом** (по умолчанию): окно встаёт над выделенным текстом, выровненное по его левому краю, и не закрывает его. Если сверху нет места, окно встаёт под текстом. Положение текста программа узнаёт через Windows UI Automation: его сообщают Chrome, Edge, Firefox, Word, новый Блокнот, WPF-программы. Если программа не сообщает положение выделения (игры, старые программы, классические поля ввода), окно появляется возле курсора.
-- **Возле курсора**.
+### Translation popup
 
-Окно перевода не забирает фокус у программы, где выделен текст, поэтому выделение там сохраняется.
-В окне:
-- **булавка** закрепляет окно поверх остальных; закреплённое окно не закрывается при щелчке снаружи, его можно перетаскивать за заголовок;
-- текст перевода можно выделить мышью (двойной щелчок — слово, тройной — весь текст), **Ctrl+C** копирует выделенный кусок, окно при этом остаётся открытым;
-- **Копировать** кладёт в буфер весь перевод (даже если выделен кусок) и закрывает окно;
-- **Заменить** вставляет перевод на место выделенного текста;
-- кнопка со значком переводчика открывает список переводчиков: выбранный в списке переводит заново (без кеша);
-- окно закрывается по щелчку снаружи; **Esc** закрывает его всегда, даже закреплённое.
+- **Pin** the popup to keep it on top of other windows and move it around.
+- **Change the languages** by clicking them in the header, for this translation only.
+- **Switch between Google and DeepL** and see how quickly each one responds.
+- **Select part of the translation** and copy it with Ctrl+C, or use the buttons to copy it all or put it in place of the original.
+- **Works over games** in borderless mode. Windows does not allow any window over a game in exclusive full screen.
 
-Если программа не приняла вставку (так бывает в играх и оверлеях), перевод остаётся в буфере обмена
-и появляется подсказка вставить его вручную через Ctrl+V.
+### Dictionary
 
-Игры: окно перевода держится поверх полноэкранной игры в режиме «без рамки» (borderless / оконный полноэкранный).
-Поверх игры в эксклюзивном полноэкранном режиме Windows не позволяет показать никакое окно — переключите игру
-в режим без рамки.
+Select one word to see more than a translation. Choose the source you prefer:
 
-Буфер обмена после работы программы остаётся прежним. Перевод попадает в буфер только по кнопке «Копировать» или по Ctrl+C в окне перевода.
+- **Google Dictionary**: translations by part of speech with reverse translations, definitions and examples.
+- **Reverso Context**: translations and examples from real texts.
+- **Wiktionary**: definitions in English for words of any language.
 
-В списках переводчиков (в окне перевода и в настройках) под каждым показано время ответа. Его замеряют так:
-переводят «привет» на английский с автоопределением языка. Ответ hi / hello / hey и т. п. — показывается время в мс;
-нет ответа за 5 секунд — «Сервис не отвечает»; другой ответ или ошибка сервера — «Ошибка перевода».
-В окне перевода замер идёт только при открытии списка, в настройках — при открытии окна и по кнопке «Проверить ещё раз».
+### Make it yours
 
-Шрифт текста перевода и словаря в окне перевода выбирается в настройках («Оформление» → «Шрифт в окне перевода») из всех шрифтов, установленных в Windows; по умолчанию — шрифт темы.
+- Light, dark or system theme, background opacity, any installed font, loading bar color.
+- The popup above the text or near the cursor.
+- An interface in 15 languages: English, Chinese, Hindi, Spanish, French, Arabic, Bengali, Portuguese, Russian, Urdu, Indonesian, German, Japanese, Turkish and Korean.
+- A hidden tray icon, if you want the program to be completely out of sight.
 
-Значки переводчиков бывают цветными или одноцветными («Оформление» → «Цветные значки переводчиков», по умолчанию цветные).
+### Automatic updates
 
-В настройках («Оформление» → «Непрозрачность фона окон») фон окна перевода и окна настроек можно сделать
-прозрачным: от 60% до 100% (по умолчанию 100%). Текст и кнопки остаются непрозрачными.
+At startup DTranslate checks for a new version and offers to install it. **Install** downloads the update and restarts the program; **Later** leaves it until the next start. You can turn this off or check for updates yourself in the settings.
 
-## Словарь
+## Getting started
 
-Если выделено одно слово (на любом языке), под переводом появляется словарь:
-- **Ещё варианты перевода** по частям речи, у каждого — обратный перевод (как в Google Переводчике);
-- **Определения** слова с примерами;
-- примеры употребления в предложениях.
+1. Download the zip from the [latest release](https://github.com/diemonic1/DTranslate/releases/latest) and unpack `DTranslate.exe` into any folder.
+2. Start it. The settings open the first time; after that the program stays in the tray.
+3. Select some text and press **Ctrl+Space**.
 
-Сервис словаря выбирается только в настройках («Сервис словаря»), там же словарь можно отключить:
-- **Google Словарь** (по умолчанию) — варианты с обратным переводом, определения и примеры;
-- **Reverso Context** — варианты и примеры из настоящих текстов с переводом, без определений.
-  Языки: английский, французский, немецкий, испанский, итальянский, русский, португальский, нидерландский,
-  польский, японский, китайский, иврит, арабский, турецкий, румынский.
-- **Wiktionary** — только определения с примерами, всегда на английском, для слов любого языка
-  (английский Викисловарь: только у него есть готовый API с определениями).
+To open the settings later, click the tray icon or start `DTranslate.exe` again.
 
-Если словарь не ответил или ничего не знает о слове, показывается только перевод.
-Время ответа словарей тоже видно в списке в настройках. Замер: поиск слова «привет» с русского на английский;
-любой ответ без ошибки считается ответом, его содержимое не проверяется. Нет ответа за 5 секунд — «Сервис не отвечает»,
-ошибка сервера — «Ошибка ответа».
+## Privacy
 
-Одно русское слово Google часто принимает за украинское («холодильник»). Если в слове нет украинских
-букв, оно считается русским.
+The selected text is sent only to the translation and dictionary services you use. DTranslate has no server, no accounts and no analytics. It contacts GitHub only to check for updates and download them. The diagnostic log is off by default and never contains the text you translate.
 
-## Трей
+## For developers
 
-Программа запускается только в трее. Левый или правый щелчок по значку открывает меню «Настройки…» и «Выход».
-Повторный запуск exe тоже открывает настройки уже работающей копии.
-
-В настройках («Программа» → «Скрыть значок в трее», по умолчанию выключено) значок можно убрать совсем:
-программа работает в фоне и видна только в диспетчере задач. Настройки открываются повторным запуском exe,
-выйти можно кнопкой «Выйти из программы» в настройках. Ошибки, которые раньше показывались уведомлением
-из трея, в этом режиме появляются в окне перевода у курсора.
-
-Настройки хранятся в реестре: `HKEY_CURRENT_USER\Software\DTranslate`, каждая отдельным параметром.
-
-При первом запуске программа сама открывает настройки с пояснением, что она теперь работает в трее
-и всегда будет запускаться только в трее, а значок в трее показывает уведомление. Это делается один раз:
-после показа записывается параметр `FirstRunCompleted` = 1 (DWORD) в том же разделе реестра. Больше программа
-его не перезаписывает. Чтобы увидеть приветствие ещё раз, удалите этот параметр или поставьте 0.
-
-В разделе «Программа» есть настройка «Копировать перевод в буфер обмена при замене» (по умолчанию выключена):
-после замены текста горячей клавишей или кнопкой «Заменить» в окне перевода перевод остаётся в буфере обмена
-вместо прежнего содержимого.
-
-## Язык интерфейса
-
-Интерфейс переведён на 15 языков: английский, китайский, хинди, испанский, французский, арабский, бенгальский,
-португальский, русский, урду, индонезийский, немецкий, японский, турецкий, корейский. По умолчанию выбирается
-язык системы, а если его нет среди этих 15 — английский. Язык меняется в настройках («Программа» → «Язык
-интерфейса»), окна переключаются сразу. Для арабского и урду окно настроек отражается справа налево.
-
-Строки лежат в `src/DTranslate/Localization/Strings/<код>.json`, по файлу на язык. При сборке они встраиваются
-в exe, рядом с ним отдельных файлов нет. Главный файл — `en.json`: тесты проверяют, что в каждом языке
-есть все его ключи и те же подстановки `{0}`. Названия языков в списках берутся из Windows на языке интерфейса.
-
-Версия программы видна внизу окна настроек.
-
-## Сборка
-
-Нужен .NET 9 SDK.
-
-```bash
-dotnet test
-```
-
-```bash
-dotnet publish src/DTranslate -c Release -o publish
-```
-
-Результат — `publish/DTranslate.exe`: один файл, .NET устанавливать не нужно.
-
-Подробный лог с замерами времени (сам текст в лог не попадает): настройка «Вести лог рядом с exe» пишет
-`dtranslate.log` в папку DTranslate.exe, запуск с `--log` — в `%LOCALAPPDATA%\DTranslate\dtranslate.log`.
-Больше 10 МБ — старый лог переименовывается в `dtranslate.old.log`.
+DTranslate is written in C# with WPF on .NET 9. Building, publishing a release and other technical details are described in [docs/BUILDING.md](docs/BUILDING.md).

@@ -143,5 +143,27 @@
   "popup.examples": "Anwendungsbeispiele",
   "popup.moreTranslations": "Weitere Übersetzungen",
   "popup.definitions": "Definitionen",
-  "popup.dictionarySource": "Wörterbuch {0} · {1} → {2}"
+  "popup.dictionarySource": "Wörterbuch {0} · {1} → {2}",
+
+  "settings.updates": "Updates",
+  "settings.autoUpdate": "Automatisch aktualisieren",
+  "settings.autoUpdateHint": "Beim Start sucht das Programm nach einer neuen Version und bietet an, sie zu installieren.",
+  "settings.checkUpdates": "Nach Updates suchen",
+
+  "update.checking": "Suche läuft…",
+  "update.upToDate": "Sie haben die neueste Version.",
+  "update.checkFailed": "Die Suche nach Updates ist fehlgeschlagen. Prüfen Sie die Internetverbindung und versuchen Sie es erneut.",
+  "update.title": "DTranslate-Update",
+  "update.available": "DTranslate {0} ist verfügbar",
+  "update.current": "Installierte Version: {0}",
+  "update.released": "veröffentlicht am {0}",
+  "update.install": "Installieren",
+  "update.later": "Später",
+  "update.downloading": "Wird heruntergeladen… {0} %",
+  "update.installing": "Wird installiert…",
+  "update.openPage": "Release-Seite öffnen",
+  "update.badPackage": "Die heruntergeladene Datei ist beschädigt oder enthält keine neuere Version.",
+  "update.noPackage": "Dieses Release enthält keine ZIP-Datei.",
+  "update.noAccess": "Keine Berechtigung, Dateien im Programmordner zu ändern. Laden Sie das Update herunter und ersetzen Sie die Datei selbst.",
+  "update.installFailed": "Das Update konnte nicht installiert werden: {0}"
 }

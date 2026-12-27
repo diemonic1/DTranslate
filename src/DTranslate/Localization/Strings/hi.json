@@ -143,5 +143,27 @@
   "popup.examples": "उपयोग के उदाहरण",
   "popup.moreTranslations": "अन्य अनुवाद",
   "popup.definitions": "परिभाषाएँ",
-  "popup.dictionarySource": "{0} शब्दकोश · {1} → {2}"
+  "popup.dictionarySource": "{0} शब्दकोश · {1} → {2}",
+
+  "settings.updates": "अपडेट",
+  "settings.autoUpdate": "अपने आप अपडेट करें",
+  "settings.autoUpdateHint": "शुरू होने पर प्रोग्राम नया संस्करण खोजता है और उसे इंस्टॉल करने का विकल्प देता है।",
+  "settings.checkUpdates": "अपडेट जाँचें",
+
+  "update.checking": "जाँच हो रही है…",
+  "update.upToDate": "आपके पास नवीनतम संस्करण है।",
+  "update.checkFailed": "अपडेट की जाँच नहीं हो सकी। इंटरनेट कनेक्शन जाँचें और फिर से कोशिश करें।",
+  "update.title": "DTranslate अपडेट",
+  "update.available": "DTranslate {0} उपलब्ध है",
+  "update.current": "इंस्टॉल किया गया संस्करण: {0}",
+  "update.released": "जारी: {0}",
+  "update.install": "इंस्टॉल करें",
+  "update.later": "बाद में",
+  "update.downloading": "डाउनलोड हो रहा है… {0}%",
+  "update.installing": "इंस्टॉल हो रहा है…",
+  "update.openPage": "रिलीज़ पेज खोलें",
+  "update.badPackage": "डाउनलोड की गई फ़ाइल खराब है, या उसका संस्करण इससे नया नहीं है।",
+  "update.noPackage": "इस रिलीज़ में zip फ़ाइल नहीं है।",
+  "update.noAccess": "प्रोग्राम के फ़ोल्डर की फ़ाइलें बदलने की अनुमति नहीं है। अपडेट डाउनलोड करके फ़ाइल को स्वयं बदलें।",
+  "update.installFailed": "अपडेट इंस्टॉल नहीं हो सका: {0}"
 }

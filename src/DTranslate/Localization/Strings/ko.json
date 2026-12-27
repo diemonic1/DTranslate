@@ -143,5 +143,27 @@
   "popup.examples": "용례",
   "popup.moreTranslations": "다른 번역",
   "popup.definitions": "정의",
-  "popup.dictionarySource": "{0} 사전 · {1} → {2}"
+  "popup.dictionarySource": "{0} 사전 · {1} → {2}",
+
+  "settings.updates": "업데이트",
+  "settings.autoUpdate": "자동 업데이트",
+  "settings.autoUpdateHint": "프로그램을 시작할 때 새 버전을 확인하고 설치할지 묻습니다.",
+  "settings.checkUpdates": "업데이트 확인",
+
+  "update.checking": "확인 중…",
+  "update.upToDate": "최신 버전을 사용 중입니다.",
+  "update.checkFailed": "업데이트를 확인할 수 없습니다. 인터넷 연결을 확인하고 다시 시도하세요.",
+  "update.title": "DTranslate 업데이트",
+  "update.available": "DTranslate {0} 버전이 나왔습니다",
+  "update.current": "설치된 버전: {0}",
+  "update.released": "출시일: {0}",
+  "update.install": "설치",
+  "update.later": "나중에",
+  "update.downloading": "다운로드 중… {0}%",
+  "update.installing": "설치 중…",
+  "update.openPage": "릴리스 페이지 열기",
+  "update.badPackage": "다운로드한 파일이 손상되었거나 현재보다 새로운 버전이 아닙니다.",
+  "update.noPackage": "이 릴리스에는 zip 파일이 없습니다.",
+  "update.noAccess": "프로그램 폴더의 파일을 변경할 권한이 없습니다. 업데이트를 다운로드하여 파일을 직접 교체하세요.",
+  "update.installFailed": "업데이트를 설치할 수 없습니다: {0}"
 }

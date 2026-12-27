@@ -90,6 +90,9 @@ public sealed class AppSettings
     /// <summary>Write a detailed diagnostic log, <c>dtranslate.log</c>, next to DTranslate.exe.</summary>
     public bool WriteLogNextToExe { get; set; }
 
+    /// <summary>Look for a new version at startup and offer to install it.</summary>
+    public bool AutoUpdate { get; set; } = true;
+
     public AppSettings Clone() => (AppSettings)MemberwiseClone();
 }
 

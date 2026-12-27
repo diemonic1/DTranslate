@@ -143,5 +143,27 @@
   "popup.examples": "استعمال کی مثالیں",
   "popup.moreTranslations": "دوسرے ترجمے",
   "popup.definitions": "تعریفیں",
-  "popup.dictionarySource": "لغت {0} · {1} → {2}"
+  "popup.dictionarySource": "لغت {0} · {1} → {2}",
+
+  "settings.updates": "اپ ڈیٹس",
+  "settings.autoUpdate": "خودکار اپ ڈیٹ",
+  "settings.autoUpdateHint": "شروع ہونے پر پروگرام نیا ورژن تلاش کرتا ہے اور اسے انسٹال کرنے کی پیشکش کرتا ہے۔",
+  "settings.checkUpdates": "اپ ڈیٹس دیکھیں",
+
+  "update.checking": "دیکھا جا رہا ہے…",
+  "update.upToDate": "آپ کے پاس تازہ ترین ورژن ہے۔",
+  "update.checkFailed": "اپ ڈیٹس نہیں دیکھی جا سکیں۔ انٹرنیٹ کنکشن چیک کریں اور دوبارہ کوشش کریں۔",
+  "update.title": "DTranslate اپ ڈیٹ",
+  "update.available": "DTranslate {0} دستیاب ہے",
+  "update.current": "انسٹال شدہ ورژن: {0}",
+  "update.released": "اجرا: {0}",
+  "update.install": "انسٹال کریں",
+  "update.later": "بعد میں",
+  "update.downloading": "ڈاؤن لوڈ ہو رہا ہے… {0}%",
+  "update.installing": "انسٹال ہو رہا ہے…",
+  "update.openPage": "ریلیز کا صفحہ کھولیں",
+  "update.badPackage": "ڈاؤن لوڈ کی گئی فائل خراب ہے، یا اس کا ورژن موجودہ سے نیا نہیں۔",
+  "update.noPackage": "اس ریلیز میں zip فائل نہیں ہے۔",
+  "update.noAccess": "پروگرام کے فولڈر کی فائلیں بدلنے کی اجازت نہیں۔ اپ ڈیٹ ڈاؤن لوڈ کر کے فائل خود بدل دیں۔",
+  "update.installFailed": "اپ ڈیٹ انسٹال نہیں ہو سکی: {0}"
 }

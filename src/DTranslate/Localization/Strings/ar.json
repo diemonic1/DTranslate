@@ -143,5 +143,27 @@
   "popup.examples": "أمثلة على الاستخدام",
   "popup.moreTranslations": "ترجمات أخرى",
   "popup.definitions": "التعريفات",
-  "popup.dictionarySource": "قاموس {0} · {1} → {2}"
+  "popup.dictionarySource": "قاموس {0} · {1} → {2}",
+
+  "settings.updates": "التحديثات",
+  "settings.autoUpdate": "التحديث تلقائيًا",
+  "settings.autoUpdateHint": "عند بدء التشغيل يبحث البرنامج عن إصدار جديد ويعرض تثبيته.",
+  "settings.checkUpdates": "التحقق من التحديثات",
+
+  "update.checking": "جارٍ التحقق…",
+  "update.upToDate": "لديك أحدث إصدار.",
+  "update.checkFailed": "تعذّر التحقق من التحديثات. تحقق من الاتصال بالإنترنت وحاول مرة أخرى.",
+  "update.title": "تحديث DTranslate",
+  "update.available": "يتوفر DTranslate {0}",
+  "update.current": "الإصدار المثبّت: {0}",
+  "update.released": "تاريخ الإصدار: {0}",
+  "update.install": "تثبيت",
+  "update.later": "لاحقًا",
+  "update.downloading": "جارٍ التنزيل… {0}%",
+  "update.installing": "جارٍ التثبيت…",
+  "update.openPage": "فتح صفحة الإصدار",
+  "update.badPackage": "الملف الذي تم تنزيله تالف، أو أن الإصدار الذي يحتويه ليس أحدث من الحالي.",
+  "update.noPackage": "لا يحتوي هذا الإصدار على ملف zip.",
+  "update.noAccess": "لا توجد صلاحية لتغيير الملفات في مجلد البرنامج. نزّل التحديث واستبدل الملف بنفسك.",
+  "update.installFailed": "تعذّر تثبيت التحديث: {0}"
 }

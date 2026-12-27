@@ -404,6 +404,22 @@
                     </Grid>
                 </Border>
 
+                <!-- Updates -->
+                <TextBlock Style="{StaticResource SectionHeader}" Text="{loc:T settings.updates}" />
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <CheckBox x:Name="AutoUpdateCheck" Content="{loc:T settings.autoUpdate}"
+                                  Checked="AutoUpdate_Changed" Unchecked="AutoUpdate_Changed" />
+                        <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,0" Text="{loc:T settings.autoUpdateHint}" />
+                        <DockPanel Margin="0,12,0,0">
+                            <Button x:Name="CheckUpdatesButton" DockPanel.Dock="Left" Padding="16,6"
+                                    Content="{loc:T settings.checkUpdates}" Click="CheckUpdates_Click" />
+                            <TextBlock x:Name="UpdateStatus" Style="{StaticResource Hint}" Margin="12,0,0,0"
+                                       VerticalAlignment="Center" />
+                        </DockPanel>
+                    </StackPanel>
+                </Border>
+
             </StackPanel>
 
             <DockPanel Grid.Row="2" Grid.ColumnSpan="5" Margin="0,20,0,0">

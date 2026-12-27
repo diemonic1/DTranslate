@@ -143,5 +143,27 @@
   "popup.examples": "Примеры употребления",
   "popup.moreTranslations": "Ещё варианты перевода",
   "popup.definitions": "Определения",
-  "popup.dictionarySource": "Словарь {0} · {1} → {2}"
+  "popup.dictionarySource": "Словарь {0} · {1} → {2}",
+
+  "settings.updates": "Обновления",
+  "settings.autoUpdate": "Автообновление",
+  "settings.autoUpdateHint": "При запуске программа проверяет, вышла ли новая версия, и предлагает её установить.",
+  "settings.checkUpdates": "Проверить обновления",
+
+  "update.checking": "Проверка…",
+  "update.upToDate": "Установлена последняя версия.",
+  "update.checkFailed": "Не удалось проверить обновления. Проверьте подключение к интернету и попробуйте ещё раз.",
+  "update.title": "Обновление DTranslate",
+  "update.available": "Доступна версия DTranslate {0}",
+  "update.current": "Установлена версия {0}",
+  "update.released": "выпущена {0}",
+  "update.install": "Установить",
+  "update.later": "Позже",
+  "update.downloading": "Скачивание… {0}%",
+  "update.installing": "Установка…",
+  "update.openPage": "Открыть страницу релиза",
+  "update.badPackage": "Скачанный файл повреждён, или версия в нём не новее текущей.",
+  "update.noPackage": "В этом релизе нет zip-файла.",
+  "update.noAccess": "Нет прав на изменение файлов в папке программы. Скачайте обновление и замените файл вручную.",
+  "update.installFailed": "Не удалось установить обновление: {0}"
 }

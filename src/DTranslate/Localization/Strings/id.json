@@ -143,5 +143,27 @@
   "popup.examples": "Contoh penggunaan",
   "popup.moreTranslations": "Terjemahan lain",
   "popup.definitions": "Definisi",
-  "popup.dictionarySource": "Kamus {0} · {1} → {2}"
+  "popup.dictionarySource": "Kamus {0} · {1} → {2}",
+
+  "settings.updates": "Pembaruan",
+  "settings.autoUpdate": "Perbarui otomatis",
+  "settings.autoUpdateHint": "Saat dijalankan, program memeriksa versi baru dan menawarkan untuk memasangnya.",
+  "settings.checkUpdates": "Periksa pembaruan",
+
+  "update.checking": "Memeriksa…",
+  "update.upToDate": "Anda sudah memakai versi terbaru.",
+  "update.checkFailed": "Tidak dapat memeriksa pembaruan. Periksa koneksi internet dan coba lagi.",
+  "update.title": "Pembaruan DTranslate",
+  "update.available": "DTranslate {0} tersedia",
+  "update.current": "Versi terpasang: {0}",
+  "update.released": "dirilis {0}",
+  "update.install": "Pasang",
+  "update.later": "Nanti",
+  "update.downloading": "Mengunduh… {0}%",
+  "update.installing": "Memasang…",
+  "update.openPage": "Buka halaman rilis",
+  "update.badPackage": "Berkas yang diunduh rusak, atau versinya tidak lebih baru dari versi ini.",
+  "update.noPackage": "Rilis ini tidak memiliki berkas zip.",
+  "update.noAccess": "Tidak ada izin untuk mengubah berkas di folder program. Unduh pembaruan dan ganti berkasnya sendiri.",
+  "update.installFailed": "Pembaruan tidak dapat dipasang: {0}"
 }

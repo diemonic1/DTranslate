@@ -143,5 +143,27 @@
   "popup.examples": "用法示例",
   "popup.moreTranslations": "其他译法",
   "popup.definitions": "释义",
-  "popup.dictionarySource": "{0} 词典 · {1} → {2}"
+  "popup.dictionarySource": "{0} 词典 · {1} → {2}",
+
+  "settings.updates": "更新",
+  "settings.autoUpdate": "自动更新",
+  "settings.autoUpdateHint": "程序启动时会检查是否有新版本，并提示您安装。",
+  "settings.checkUpdates": "检查更新",
+
+  "update.checking": "正在检查…",
+  "update.upToDate": "已是最新版本。",
+  "update.checkFailed": "无法检查更新。请检查网络连接后重试。",
+  "update.title": "DTranslate 更新",
+  "update.available": "DTranslate {0} 已发布",
+  "update.current": "当前版本：{0}",
+  "update.released": "发布日期：{0}",
+  "update.install": "安装",
+  "update.later": "稍后",
+  "update.downloading": "正在下载… {0}%",
+  "update.installing": "正在安装…",
+  "update.openPage": "打开发布页面",
+  "update.badPackage": "下载的文件已损坏，或其中的版本并不比当前版本新。",
+  "update.noPackage": "此版本没有 zip 文件。",
+  "update.noAccess": "没有权限修改程序文件夹中的文件。请下载更新并手动替换文件。",
+  "update.installFailed": "无法安装更新：{0}"
 }

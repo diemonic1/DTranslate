@@ -4,6 +4,7 @@ using DTranslate.Input;
 using DTranslate.Native;
 using DTranslate.Settings;
 using DTranslate.Translation;
+using DTranslate.Updates;
 using DTranslate.Util;
 using DTranslate.Views;
 using DTranslate.Localization;
@@ -32,6 +33,7 @@ public partial class App : Application
     private Dictionaries.DictionaryService _dictionaries = null!;
     private TranslationPopup _popup = null!;
     private LoadingBar _loading = null!;
+    private UpdateService _updates = null!;
     private SettingsWindow? _settingsWindow;
 
     protected override void OnStartup(StartupEventArgs e)
@@ -40,6 +42,7 @@ public partial class App : Application
         var step = Stopwatch.StartNew();
         base.OnStartup(e);
 
+        Updater.WaitForPreviousVersion();
         if (!ClaimSingleInstance())
         {
             Shutdown();
@@ -104,6 +107,7 @@ public partial class App : Application
         _hotkeys = new HotkeyService(_host);
         _hotkeys.Pressed += actions.Run;
         _settings.Changed += OnSettingsChanged;
+        _updates = new UpdateService(_settings, () => Shutdown());
         Log.Info($"Started in {watch.ElapsedMilliseconds} ms (since process start {SinceProcessStart():F0} ms)");
 
         _ = WarmUpAndGoLiveAsync();
@@ -158,6 +162,7 @@ public partial class App : Application
                 OpenSettings();
         }
         if (_settings.IsFirstRun) WelcomeFirstRun();
+        _ = _updates.CheckAtStartupAsync();
         Log.Info($"Ready in {SinceProcessStart():F0} ms since process start; Windows up {Log.FormatUptime()}");
     }
 
@@ -237,7 +242,7 @@ public partial class App : Application
         Log.Info($"Settings window requested{(_settingsWindow is null ? "" : " (already open)")}");
         if (_settingsWindow is null)
         {
-            _settingsWindow = new SettingsWindow(_settings, _hotkeys, _translations, _dictionaries, () => Shutdown(), firstRun);
+            _settingsWindow = new SettingsWindow(_settings, _hotkeys, _translations, _dictionaries, _updates, () => Shutdown(), firstRun);
             _settingsWindow.Closed += (_, _) => _settingsWindow = null;
             _settingsWindow.Show();
         }
