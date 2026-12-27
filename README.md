@@ -6,6 +6,8 @@ DTranslate is a small translator that lives in the system tray. There is no wind
 
 **[Download the latest version](https://github.com/diemonic1/DTranslate/releases/latest)** · Windows 10/11, 64-bit · one exe, no installation, no .NET needed
 
+![The translation popup with the dictionary under a selected word](docs/sc1.png)
+
 ## Why DTranslate
 
 - **Translate without leaving your program.** The popup opens above the selected text without covering it, and the selection stays in place.
