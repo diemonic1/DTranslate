@@ -695,7 +695,12 @@ public partial class TranslationPopup : Window
     {
         if (_outcome is null || _sourceText.Length == 0) return;
         if (_languageMenu is not null) _languageMenu.IsOpen = false;
-        var menu = _languageMenu = new ContextMenu { PlacementTarget = button, Placement = PlacementMode.Bottom };
+        var menu = _languageMenu = new ContextMenu
+        {
+            PlacementTarget = button,
+            Placement = PlacementMode.Bottom,
+            Style = (Style)FindResource("ScrollingMenu"),
+        };
 
         var settings = _settings.Current;
         var favourites = new[] { settings.MainLanguage, settings.AlternateLanguage }
