@@ -94,6 +94,11 @@ internal static unsafe partial class Win32
     [LibraryImport("user32.dll")]
     public static partial short GetAsyncKeyState(int vKey);
 
+    public const uint MAPVK_VK_TO_VSC = 0;
+
+    [LibraryImport("user32.dll", EntryPoint = "MapVirtualKeyW")]
+    public static partial uint MapVirtualKey(uint uCode, uint uMapType);
+
     // ---- Clipboard --------------------------------------------------------------------------
     public const uint CF_TEXT = 1;
     public const uint CF_BITMAP = 2;

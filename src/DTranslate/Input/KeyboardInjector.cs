@@ -91,12 +91,23 @@ internal static class KeyboardInjector
             return Win32.SendInput((uint)keys.Length, inputs, Marshal.SizeOf<Win32.INPUT>()) == keys.Length;
     }
 
-    private static Win32.INPUT Key(ushort vk, bool up) => new()
+    /// <remarks>
+    /// The scan code is what a real keyboard sends too. Browsers derive <c>KeyboardEvent.code</c> from
+    /// it, and without it that is empty: Telegram Web then does not recognize Ctrl+C, moves the focus
+    /// to its message box, and the selection is gone before it is copied.
+    /// </remarks>
+    internal static Win32.INPUT Key(ushort vk, bool up) => new()
     {
         type = Win32.INPUT_KEYBOARD,
         U = new Win32.InputUnion
         {
-            ki = new Win32.KEYBDINPUT { wVk = vk, dwFlags = up ? Win32.KEYEVENTF_KEYUP : 0, dwExtraInfo = Marker },
+            ki = new Win32.KEYBDINPUT
+            {
+                wVk = vk,
+                wScan = (ushort)Win32.MapVirtualKey(vk, Win32.MAPVK_VK_TO_VSC),
+                dwFlags = up ? Win32.KEYEVENTF_KEYUP : 0,
+                dwExtraInfo = Marker,
+            },
         },
     };
 }
